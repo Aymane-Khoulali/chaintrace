@@ -1,0 +1,12 @@
+# Data processing
+numpy>=1.26,<3
+pandas>=2.2,<3
+
+# Neo4j database connectivity
+neo4j>=5.20,<7
+
+# Environment configuration
+python-dotenv>=1.0,<2
+
+# Testing
+pytest>=8,<10
