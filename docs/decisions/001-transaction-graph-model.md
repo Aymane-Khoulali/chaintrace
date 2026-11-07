@@ -122,3 +122,36 @@ Before accepting this ADR:
 
 This ADR remains proposed until dataset exploration and
 team review confirm its assumptions.
+
+## Elliptic Dataset Mapping Update
+
+The initial architecture has been refined using Ghizlane's
+validated Elliptic dataset exploration.
+
+The proposed common mapping is:
+
+- Node label: `Transaction`
+- Unique identifier: `tx_id` (integer; source: `txId`)
+- Classification: `classification` (source: `class`)
+- Time step: `time_step` (integer; 1 through 49)
+- Features: `features` (ordered array of 165 numeric values)
+- Relationship: directed `FLOW_TO` (source: `txId1` to `txId2`)
+
+Classification values are normalized as follows:
+
+- Source `1` becomes `illicit`.
+- Source `2` becomes `licit`.
+- Source `unknown` remains `unknown`.
+
+Array position 0 corresponds to `feature_1`;
+position 164 corresponds to `feature_165`.
+
+For initial development, time steps 1–10 provide a
+58,097-node and 71,732-relationship subset.
+
+Full-dataset evaluation is preferred if resource testing
+confirms feasibility.
+
+The mapping is documented in `docs/graph-mapping.md`.
+
+**Status:** Proposed for team review and ingestion validation.
