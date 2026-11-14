@@ -227,3 +227,19 @@ def test_batch_preparation():
     with pytest.raises(ValueError):
         list(iter_batches(records, batch_size=0))
 
+
+def test_transaction_records_with_reordered_columns(sample_data):
+    """Column order must not change Neo4j transaction records."""
+    classes, features, _ = sample_data
+    normalized = normalize_classifications(classes)
+
+    expected = prepare_transaction_records(normalized, features)
+
+    reordered = features[
+        ["feature_2", "txId", "time_step", "feature_1"]
+        + [f"feature_{i}" for i in range(3, 166)]
+    ]
+
+    actual = prepare_transaction_records(normalized, reordered)
+
+    assert actual == expected
