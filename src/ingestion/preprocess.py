@@ -124,7 +124,8 @@ def prepare_transaction_records(
 
     records = []
 
-    for row in features.itertuples(index=False, name=None):
+    ordered_features = features.loc[:, FEATURE_COLUMNS]
+    for row in ordered_features.itertuples(index=False, name=None):
         tx_id = int(row[0])
         time_step = int(row[1])
 
