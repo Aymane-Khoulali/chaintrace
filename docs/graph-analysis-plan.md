@@ -438,7 +438,7 @@ Before the implementation phase, confirm with Aymane and Ghizlane:
 - `docs/architecture.md`
 - `docs/graph-mapping.md`
 - `docs/schema-design.md`
-- `docs/decisions/001-transaction-graph-model.md` (on `feat/graph-architecture`)
+- `docs/decisions/001-transaction-graph-model.md` (on `main`)
 
 ### Official technical documentation
 

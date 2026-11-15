@@ -32,12 +32,12 @@ If the approved schema defines `FLOW_TO` in the opposite direction, reverse the 
 | `minOutDegree` | Minimum distinct outgoing neighbours | `3` | Select from observed degree percentiles; review p95/p99. |
 | `startTxId` | Anchor transaction ID | `-900008` in the executed test | Required for bounded chain investigation. |
 | `endTxId` | Optional endpoint transaction ID | Not used in the recorded start-anchored chain result | Prefer an endpoint when known to constrain the search. |
-| `maxDepth` | Maximum path length in relationships | `3` | Begin at 3; allow only values 1–5 for the template below. |
+| `maxDepth` | Maximum path length in relationships | `3` | Begin at 3; allow only values 1–6 for the template below. |
 | `limit` | Maximum returned rows/paths | `20` | Keep result pages bounded and configurable. |
 | `samplingSize` | Number of source nodes for approximate betweenness | `null` on tiny test | Set after memory/runtime testing; record it in results. |
 | `samplingSeed` | Reproducible sampling seed | `42` | Keep fixed when comparing runs. |
 
-The upper bound in a Cypher variable-length relationship pattern is query syntax, not an ordinary value filter. The sample chain query therefore uses a hard ceiling of five (`*1..5`) and additionally filters on `$maxDepth`. Validate `$maxDepth` as an integer in the range 1–5 in Python. Do not concatenate unvalidated text into Cypher.
+The upper bound in a Cypher variable-length relationship pattern is query syntax, not an ordinary value filter. The sample chain query therefore uses a hard ceiling of six (`*1..6`) and additionally filters on `$maxDepth`. Validate `$maxDepth` as an integer in the range 1–6 in Python. Do not concatenate unvalidated text into Cypher.
 
 ## 3. Setup: uniqueness constraint and optional indexes
 
@@ -155,7 +155,7 @@ For outgoing degree, replace `(source)-[:FLOW_TO]->(t)` with `(t)-[:FLOW_TO]->(t
 
 ```cypher
 MATCH p = (source:Transaction {tx_id: $startTxId})
-          -[:FLOW_TO*1..5]->
+          -[:FLOW_TO*1..6]->
           (target:Transaction {tx_id: $endTxId})
 WHERE length(p) <= $maxDepth
   AND all(n IN nodes(p)
@@ -169,7 +169,46 @@ ORDER BY hopCount ASC
 LIMIT $limit;
 ```
 
-**Parameter validation:** Python must enforce `1 <= maxDepth <= 5` and a positive, bounded `limit`. `startTxId` and `endTxId` are passed as parameters, not interpolated into the query.
+### 8.1 Start-anchored downstream investigation
+
+Use this variant when only the starting transaction is known.
+Unlike the preceding start-to-end query, it does not require
+`endTxId`.
+
+```cypher
+MATCH p = (source:Transaction {tx_id: $startTxId})
+          -[:FLOW_TO*1..6]->
+          (target:Transaction)
+WHERE length(p) <= $maxDepth
+  AND all(n IN nodes(p)
+          WHERE single(m IN nodes(p) WHERE m = n))
+RETURN
+    [n IN nodes(p) | n.tx_id] AS transactionChain,
+    [n IN nodes(p) | n.classification] AS classifications,
+    [n IN nodes(p) | n.time_step] AS timeSteps,
+    length(p) AS hopCount
+ORDER BY hopCount ASC, transactionChain ASC
+LIMIT $limit;
+```
+
+For the synthetic example, use:
+
+- `startTxId = -900008`
+- `maxDepth = 3`
+- `limit = 20`
+
+The expected paths include:
+
+- `-900008 -> -900009` (1 hop)
+- `-900008 -> -900009 -> -900010` (2 hops)
+
+The previously reported two-hop result is therefore one
+qualifying path, not necessarily the only returned path.
+
+This is a proposed reproducible query matching the reported
+fixture. Its exact output should be rerun and recorded.
+
+**Parameter validation:** Python must enforce `1 <= maxDepth <= 6` and a positive, bounded `limit`. `startTxId` and `endTxId` are passed as parameters, not interpolated into the query.
 
 **Expected output:** one row per distinct qualifying path, including ordered transaction IDs and the number of relationships traversed.
 
@@ -187,7 +226,7 @@ The following are proposed GDS procedure calls. They require the matching GDS pl
 
 ```cypher
 CALL gds.graph.project(
-    'chaintraceDirected',
+    'chaintrace-synthetic-directed',
     'Transaction',
     { FLOW_TO: { orientation: 'NATURAL' } }
 );
@@ -199,7 +238,7 @@ Out-degree:
 
 ```cypher
 CALL gds.degree.stream(
-    'chaintraceDirected',
+    'chaintrace-synthetic-directed',
     { orientation: 'NATURAL' }
 )
 YIELD nodeId, score
@@ -214,7 +253,7 @@ In-degree:
 
 ```cypher
 CALL gds.degree.stream(
-    'chaintraceDirected',
+    'chaintrace-synthetic-directed',
     { orientation: 'REVERSE' }
 )
 YIELD nodeId, score
@@ -229,7 +268,7 @@ Total degree (GDS treats the projection as undirected for this run):
 
 ```cypher
 CALL gds.degree.stream(
-    'chaintraceDirected',
+    'chaintrace-synthetic-directed',
     { orientation: 'UNDIRECTED' }
 )
 YIELD nodeId, score
@@ -245,7 +284,7 @@ LIMIT $limit;
 Exact run on the tiny test graph:
 
 ```cypher
-CALL gds.betweenness.stream('chaintraceDirected', { concurrency: 1 })
+CALL gds.betweenness.stream('chaintrace-synthetic-directed', { concurrency: 1 })
 YIELD nodeId, score
 RETURN
     gds.util.asNode(nodeId).tx_id AS txId,
@@ -258,7 +297,7 @@ Approximate run for a larger graph (choose `samplingSize` only after runtime/mem
 
 ```cypher
 CALL gds.betweenness.stream(
-    'chaintraceDirected',
+    'chaintrace-synthetic-directed',
     {
         samplingSize: $samplingSize,
         samplingSeed: $samplingSeed,
@@ -275,6 +314,32 @@ LIMIT $limit;
 
 Record whether the score is exact or sampled, the sampling size/seed, orientation, Neo4j version, GDS version, and runtime. Compare top-k stability across increasing sample sizes.
 
+### 9.4 Recorded synthetic betweenness configuration
+
+The isolated 16-node validation used the following parameters.
+This example reproduces the documented configuration; the
+results have not been independently rerun during this review.
+
+```cypher
+CALL gds.betweenness.stream(
+    'chaintrace-synthetic-directed',
+    {
+        samplingSize: 16,
+        samplingSeed: 42,
+        concurrency: 1
+    }
+)
+YIELD nodeId, score
+RETURN
+    gds.util.asNode(nodeId).tx_id AS txId,
+    score AS betweenness
+ORDER BY betweenness DESC, txId ASC;
+```
+
+For the real dataset, sampling size and concurrency must be
+selected after resource testing. Do not assume a 16-node
+sample is adequate for a larger graph.
+
 ## 10. Community detection queries
 
 Community detection is planned on a separate undirected projection, because the question is structural grouping regardless of transfer direction. The original stored `FLOW_TO` graph remains directed.
@@ -283,7 +348,7 @@ Community detection is planned on a separate undirected projection, because the 
 
 ```cypher
 CALL gds.graph.project(
-    'chaintraceUndirected',
+    'chaintrace-synthetic-undirected',
     'Transaction',
     { FLOW_TO: { orientation: 'UNDIRECTED' } }
 );
@@ -293,8 +358,13 @@ CALL gds.graph.project(
 
 ```cypher
 CALL gds.leiden.stream(
-    'chaintraceUndirected',
-    { randomSeed: 42, concurrency: 2 }
+    'chaintrace-synthetic-undirected',
+    {
+        gamma: 1.0,
+        maxLevels: 10,
+        concurrency: 1,
+        randomSeed: 42
+    }
 )
 YIELD nodeId, communityId
 RETURN
@@ -308,8 +378,12 @@ ORDER BY communityId, txId;
 
 ```cypher
 CALL gds.louvain.stream(
-    'chaintraceUndirected',
-    { concurrency: 2 }
+    'chaintrace-synthetic-undirected',
+    {
+        maxLevels: 10,
+        maxIterations: 10,
+        concurrency: 1
+    }
 )
 YIELD nodeId, communityId
 RETURN
@@ -325,8 +399,13 @@ Aggregate labels directly from the Leiden stream. This keeps the first planning 
 
 ```cypher
 CALL gds.leiden.stream(
-    'chaintraceUndirected',
-    { randomSeed: 42, concurrency: 2 }
+    'chaintrace-synthetic-undirected',
+    {
+        gamma: 1.0,
+        maxLevels: 10,
+        concurrency: 1,
+        randomSeed: 42
+    }
 )
 YIELD nodeId, communityId
 WITH communityId, gds.util.asNode(nodeId) AS t
