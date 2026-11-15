@@ -4,6 +4,7 @@
 **Workstream:** Option C — SQL Comparison & Performance Evaluation
 **Status:** Proposed — pending team review
 **Related:** [sql-comparison-plan.md](sql-comparison-plan.md), requirements Q13–Q15, NFR-03
+**Related issue:** #8
 
 ## 1. Research Questions
 
@@ -146,6 +147,9 @@ seed_tx_id, k, run_no, client_ms, server_ms, rows, result_sha256, timed_out`
   5. stacked bar of ingestion time (nodes / relationships / indexes).
 - Every number in the report is explained with the execution plan behind
   it (operators, buffers / db hits).
+  - The interpretation is balanced: for each query type we state where
+  Neo4j performs better, where PostgreSQL performs better, and why,
+  based on the execution plans, not only on timings.
 
 ## 9. Evidence to Collect
 
@@ -177,3 +181,12 @@ seed_tx_id, k, run_no, client_ms, server_ms, rows, result_sha256, timed_out`
    load-equivalence checks.
 3. Agree on the final benchmark queries and seeds with Aymane.
 4. Run experiments E1–E4, collect evidence, build tables and charts.
+## 12. Reproducibility
+
+The final implementation will provide:
+- step-by-step instructions to start Neo4j and PostgreSQL with Docker
+  Compose and configure `.env`;
+- scripts to load the same validated dataset into both databases;
+- one command to run each benchmark campaign;
+- fixed seeds, pinned versions and recorded configurations, so another
+  person can rebuild the databases and repeat the measurements.

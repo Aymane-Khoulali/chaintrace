@@ -3,6 +3,7 @@
 **Owner:** Aya Cheqri
 **Workstream:** Option C — SQL Comparison & Performance Evaluation
 **Status:** Proposed — pending team review
+**Related issue:** #8
 
 ## 1. Objective
 
@@ -258,8 +259,10 @@ question with the same rows.
 4. Direction for Q04: downstream, upstream or both.
 5. Maximum depth: proposal k = 6.
 6. PostgreSQL service added to `docker-compose.yml`, with credentials in `.env`.
+7. With Mohamed: representative graph-analysis workloads (fan-in/fan-out
+   thresholds, chain depth) so that Q07–Q09 benchmarks use realistic parameters.
 
-## 8. Limitations
+## 8. Limitations       
 
 - The comparison runs on one laptop with Docker; results are relative,
   not absolute.
