@@ -169,11 +169,13 @@ ORDER BY hopCount ASC
 LIMIT $limit;
 ```
 
+**Parameter validation:** Python must enforce `1 <= maxDepth <= 6` and a positive, bounded `limit`. `startTxId` and `endTxId` are passed as parameters, not interpolated into the query.
+
+**Expected output:** one row per distinct qualifying path, including ordered transaction IDs and the number of relationships traversed.
+
 ### 8.1 Start-anchored downstream investigation
 
-Use this variant when only the starting transaction is known.
-Unlike the preceding start-to-end query, it does not require
-`endTxId`.
+Use this variant when only the starting transaction is known. Unlike the preceding start-to-end query, it does not require `endTxId`.
 
 ```cypher
 MATCH p = (source:Transaction {tx_id: $startTxId})
@@ -197,20 +199,14 @@ For the synthetic example, use:
 - `maxDepth = 3`
 - `limit = 20`
 
-The expected paths include:
+The expected paths are:
 
 - `-900008 -> -900009` (1 hop)
 - `-900008 -> -900009 -> -900010` (2 hops)
 
-The previously reported two-hop result is therefore one
-qualifying path, not necessarily the only returned path.
+The query was rerun after the review changes. It returned exactly the two paths listed above on the isolated synthetic graph.
 
-This is a proposed reproducible query matching the reported
-fixture. Its exact output should be rerun and recorded.
-
-**Parameter validation:** Python must enforce `1 <= maxDepth <= 6` and a positive, bounded `limit`. `startTxId` and `endTxId` are passed as parameters, not interpolated into the query.
-
-**Expected output:** one row per distinct qualifying path, including ordered transaction IDs and the number of relationships traversed.
+**Parameter validation:** Python must enforce `1 <= maxDepth <= 6` and a positive, bounded `limit`. Only `startTxId` is required and passed as a parameter for this query. No `endTxId` is used.
 
 **Why it is bounded:** variable-length path counts can grow rapidly as depth and branching increase. The anchor IDs, maximum hop count, simple-node-path predicate, and result limit constrain this investigation query. The simple-node-path predicate is intended for small-depth investigation and should be measured with `PROFILE`.
 
@@ -316,9 +312,7 @@ Record whether the score is exact or sampled, the sampling size/seed, orientatio
 
 ### 9.4 Recorded synthetic betweenness configuration
 
-The isolated 16-node validation used the following parameters.
-This example reproduces the documented configuration; the
-results have not been independently rerun during this review.
+The isolated 16-node validation used the following parameters. This configuration was rerun after the review changes and returned the same raw scores recorded in Section 11.5.
 
 ```cypher
 CALL gds.betweenness.stream(
@@ -336,9 +330,7 @@ RETURN
 ORDER BY betweenness DESC, txId ASC;
 ```
 
-For the real dataset, sampling size and concurrency must be
-selected after resource testing. Do not assume a 16-node
-sample is adequate for a larger graph.
+For the real dataset, sampling size and concurrency must be selected after resource testing. Do not assume a 16-node sample is adequate for a larger graph.
 
 ## 10. Community detection queries
 
@@ -522,7 +514,16 @@ The recorded chain started at transaction `-900008` and returned the path:
 | -900009 | unknown | 2 |
 | -900010 | illicit | 3 |
 
-The path contains two relationships. This validates the chain result on the synthetic graph only.
+The path contains two relationships. This validates the start-to-end chain result on the synthetic graph only.
+
+The start-anchored downstream query was also rerun after the review changes with `startTxId = -900008`, `maxDepth = 3`, and `limit = 20`. It returned both of the following paths:
+
+| Transaction chain | Hops | Classifications |
+|---|---:|---|
+| `-900008 -> -900009` | 1 | licit -> unknown |
+| `-900008 -> -900009 -> -900010` | 2 | licit -> unknown -> illicit |
+
+This confirms that the start-anchored query returns intermediate downstream paths as well as the longer path, without requiring an endpoint ID.
 
 ### 11.5 GDS projections and centrality
 
@@ -586,10 +587,10 @@ The validation ran in a separate local test container with the following configu
 | Directed projection | 16 nodes, 15 relationships |
 | Undirected projection | 16 nodes, 30 relationships reported by GDS |
 
-The following tests completed successfully:
+The following tests completed successfully, including the reruns requested during the review:
 
 - Fan-in and fan-out detection at threshold `3`.
-- Bounded chain inspection from `-900008` to the returned downstream path ending at `-900010`.
+- Start-to-end chain inspection and start-anchored downstream investigation from `-900008`; the latter returned both the one-hop and two-hop paths.
 - GDS degree centrality in natural, reverse, and undirected orientations; results matched Cypher counts for `-900004`.
 - Directed betweenness stream with the sampling settings listed above.
 - Leiden and Louvain on the undirected projection.
@@ -619,16 +620,3 @@ Delete the synthetic fixture only from its disposable test database. Do not run 
 - GDS Community/Enterprise editions: https://neo4j.com/docs/graph-data-science/current/introduction/
 - GDS supported Neo4j versions: https://neo4j.com/docs/graph-data-science/current/installation/supported-neo4j-versions/
 - NetworkX community algorithms: https://networkx.org/documentation/stable/reference/algorithms/community.html
-
-
-
-
-
-
-
-
-
-
-
-
-
