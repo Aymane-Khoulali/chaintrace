@@ -1,7 +1,7 @@
 
 # ChainTrace — Graph Analytics Cypher Queries
 
-**Workstream:** Option B — Graph Investigation & Analytics  
+**Workstream:** Option B — Graph Investigation & Analytics
 **Owner:** Mohamed Raiss
 
 ## 1. Purpose
