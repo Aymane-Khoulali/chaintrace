@@ -492,3 +492,98 @@ quality metrics have not yet been evaluated.
 
 Community membership alone does not establish
 illicit behavior.
+
+## 8. Real-Data Sampled Betweenness Centrality
+
+### Environment and Configuration
+
+- Neo4j: 2026.10.1
+- GDS: 2026.10.1
+- Container: chaintrace-real-gds
+- Directed projection: chaintrace-directed
+- Transactions: 58,097
+- Directed relationships: 71,732
+
+Executed:
+
+`queries/cypher/centrality/betweenness.cypher`
+
+Parameters:
+- samplingSize: 100
+- samplingSeed: 42
+- concurrency: 1
+
+This is sampled, approximate betweenness centrality,
+not exact all-source betweenness.
+
+### Pre-Execution Memory Assessment
+
+GDS estimated memory:
+- 4,312 KiB
+
+Container memory before execution:
+- 1.144 GiB / 3 GiB
+
+Container memory after execution:
+- 1.136 GiB / 3 GiB
+
+The memory estimate concerns algorithm requirements,
+not total container memory or execution time.
+
+### Results
+
+Output:
+`/tmp/chaintrace-betweenness-real.csv`
+
+| Rank | Transaction ID | Classification | Betweenness |
+|---|---|---|---:|
+| 1 | 121502656 | unknown | 1434.0 |
+| 2 | 8962265 | unknown | 1425.0 |
+| 3 | 118269940 | unknown | 1419.0 |
+| 4 | 73543982 | unknown | 1416.0 |
+| 5 | 121502919 | unknown | 1413.0 |
+| 6 | 121502929 | unknown | 1404.0 |
+| 7 | 121502932 | unknown | 1401.0 |
+| 8 | 88214724 | unknown | 1397.0 |
+| 9 | 121502997 | unknown | 1394.0 |
+| 10 | 121503064 | unknown | 1388.0 |
+
+### Score Statistics
+
+- Transactions scored: 58,097
+- Unique transaction IDs: 58,097
+- Duplicate IDs: 0
+- Maximum score: 1434.0
+- Minimum score: 0.0
+- Positive-score transactions: 4,196
+- Zero-score transactions: 53,901
+
+All scores were finite, nonnegative, and sorted
+in descending order.
+
+All ten highest-scoring transactions have
+classification unknown.
+
+### Validation
+
+- Full transaction coverage: PASS
+- Unique transaction IDs: PASS
+- Classification totals consistent with ingestion: PASS
+- Finite nonnegative scores: PASS
+- Descending score order: PASS
+- Memory limit respected: PASS
+
+### Interpretation and Limitations
+
+The highest-ranked transactions appear frequently
+on shortest paths sampled by the algorithm.
+
+A zero sampled-betweenness score does not necessarily
+imply zero exact betweenness.
+
+The results depend on sampling configuration and
+cover only the Elliptic development subset.
+
+High betweenness or unknown classification does not
+establish illicit activity, wallet ownership, or
+criminal involvement.
