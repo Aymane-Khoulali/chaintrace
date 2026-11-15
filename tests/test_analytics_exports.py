@@ -94,3 +94,21 @@ def test_ari_different_partitions():
     second = {1: 30, 2: 40, 3: 30, 4: 40}
 
     assert validator.adjusted_rand_index(first, second) < 1.0
+
+
+def test_ari_identical_single_community_different_labels():
+    first = {1: 10, 2: 10, 3: 10, 4: 10}
+    second = {1: 99, 2: 99, 3: 99, 4: 99}
+
+    assert validator.adjusted_rand_index(
+        first, second
+    ) == pytest.approx(1.0)
+
+
+def test_ari_identical_singletons_different_labels():
+    first = {1: 10, 2: 20, 3: 30, 4: 40}
+    second = {1: 91, 2: 92, 3: 93, 4: 94}
+
+    assert validator.adjusted_rand_index(
+        first, second
+    ) == pytest.approx(1.0)

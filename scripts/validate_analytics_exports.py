@@ -81,7 +81,10 @@ def adjusted_rand_index(first, second):
     denominator = maximum - expected
 
     if denominator == 0:
-        return 1.0 if first == second else 0.0
+        same_partition = (
+            first_pairs == second_pairs == shared
+        )
+        return 1.0 if same_partition else 0.0
 
     return (shared - expected) / denominator
 
