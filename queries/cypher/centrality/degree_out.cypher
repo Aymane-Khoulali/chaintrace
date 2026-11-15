@@ -1,4 +1,4 @@
-﻿// Degree Centrality: outgoing connections.
+// Degree Centrality: outgoing connections.
 // Requires: chaintrace-directed projection.
 // Parameter: $limit
 

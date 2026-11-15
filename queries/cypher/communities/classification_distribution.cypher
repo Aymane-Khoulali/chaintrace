@@ -1,4 +1,4 @@
-﻿// Classification distribution by Leiden community.
+// Classification distribution by Leiden community.
 //
 // Requires: chaintrace-undirected projection.
 // Classification is NOT used as an algorithm input.

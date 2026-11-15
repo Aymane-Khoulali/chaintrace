@@ -1,4 +1,4 @@
-﻿// Create a directed GDS projection for graph analytics.
+// Create a directed GDS projection for graph analytics.
 //
 // Uses the real Transaction graph after Neo4j ingestion.
 // FLOW_TO direction is preserved.

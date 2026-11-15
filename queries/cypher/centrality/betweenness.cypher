@@ -1,4 +1,4 @@
-﻿// Betweenness Centrality using Neo4j Graph Data Science.
+// Betweenness Centrality using Neo4j Graph Data Science.
 //
 // Requires: chaintrace-directed projection.
 // Parameters:

@@ -1,4 +1,4 @@
-﻿// Fan-out: find transactions with at least a given number
+// Fan-out: find transactions with at least a given number
 // of distinct outgoing neighbours.
 //
 // Parameters:

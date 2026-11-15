@@ -1,4 +1,4 @@
-﻿ // Degree summary: calculate incoming, outgoing and total degree.
+ // Degree summary: calculate incoming, outgoing and total degree.
  // Parameters:
  // $minInDegree: minimum incoming degree
  // $minOutDegree: minimum outgoing degree
