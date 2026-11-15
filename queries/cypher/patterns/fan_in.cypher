@@ -1,4 +1,4 @@
-﻿// Fan-in: find transactions with at least a given number
+// Fan-in: find transactions with at least a given number
 // of distinct incoming neighbours.
 //
 // Parameters:

@@ -1,4 +1,4 @@
-﻿// Degree distribution: calculate incoming and outgoing degree statistics.
+// Degree distribution: calculate incoming and outgoing degree statistics.
 // Use these results to select thresholds after real dataset ingestion.
 
 MATCH (t:Transaction)

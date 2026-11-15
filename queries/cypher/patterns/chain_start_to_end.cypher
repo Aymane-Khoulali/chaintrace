@@ -1,4 +1,4 @@
-﻿// Start-to-end transaction tracing.
+// Start-to-end transaction tracing.
 //
 // Parameters:
 // $startTxId: starting transaction ID

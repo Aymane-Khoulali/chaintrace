@@ -1,4 +1,4 @@
-﻿// Create an undirected GDS projection for community detection.
+// Create an undirected GDS projection for community detection.
 //
 // Uses the Transaction graph after Neo4j ingestion.
 // The stored FLOW_TO relationships remain directed.

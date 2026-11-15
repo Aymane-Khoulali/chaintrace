@@ -1,4 +1,4 @@
-﻿// Start-anchored downstream investigation.
+// Start-anchored downstream investigation.
 //
 // Parameters:
 // $startTxId: starting transaction ID

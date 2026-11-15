@@ -1,4 +1,4 @@
-﻿// Louvain community detection.
+// Louvain community detection.
 //
 // Requires: chaintrace-undirected projection.
 // Parameters are aligned with synthetic validation.
