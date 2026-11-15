@@ -208,3 +208,287 @@ tracing on real Elliptic graph data.
 The dataset does not provide sufficient information to
 infer transferred amounts, wallet ownership, or criminal
 activity from these paths alone.
+
+## 5. Real-Data GDS Degree Centrality
+
+### Environment
+
+- Neo4j: 2026.10.1
+- GDS: 2026.10.1
+- Container: chaintrace-real-gds
+- Dataset: Elliptic time steps 1–10
+- Transactions: 58,097
+- Directed relationships: 71,732
+
+### Directed GDS Projection
+
+Executed:
+
+`queries/cypher/centrality/project_directed.cypher`
+
+Results:
+- Projection: chaintrace-directed
+- Projected nodes: 58,097
+- Projected relationships: 71,732
+- Projection time: 712 ms
+- Memory after projection: 836.5 MiB / 3 GiB
+
+### Incoming Degree Centrality
+
+Executed:
+
+`queries/cypher/centrality/degree_in.cypher`
+
+Top result:
+- Transaction: 43388675
+- Classification: licit
+- In-degree: 284.0
+
+The GDS top 10 matched the previously recorded
+regular Cypher fan-in results.
+
+Result: PASS
+
+### Outgoing Degree Centrality
+
+Executed:
+
+`queries/cypher/centrality/degree_out.cypher`
+
+Top result:
+- Transaction: 89273
+- Classification: licit
+- Out-degree: 288.0
+
+The GDS top 10 matched the previously recorded
+regular Cypher fan-out results.
+
+Result: PASS
+
+### Total Degree Centrality
+
+Executed:
+
+`queries/cypher/centrality/degree_total.cypher`
+
+Top results:
+
+| Transaction ID | Classification | Total degree |
+|---|---|---:|
+| 89273 | licit | 289.0 |
+| 43388675 | licit | 284.0 |
+| 68705820 | licit | 247.0 |
+| 96576418 | licit | 239.0 |
+| 225859042 | unknown | 212.0 |
+| 279187194 | licit | 211.0 |
+| 43397277 | licit | 182.0 |
+| 68706499 | licit | 178.0 |
+| 225711361 | unknown | 167.0 |
+| 232438397 | licit | 161.0 |
+
+Maximum total degree: 289.0
+
+Memory after centrality queries:
+989.9 MiB / 3 GiB
+
+### Cross-Validation
+
+- GDS incoming-degree top 10 matches regular Cypher: PASS
+- GDS outgoing-degree top 10 matches regular Cypher: PASS
+- Directed projection node count: PASS
+- Directed projection relationship count: PASS
+
+### Interpretation
+
+Degree centrality identifies highly connected
+transactions within the examined graph.
+
+High connectivity does not independently establish
+illicit activity or reveal transferred amounts.
+
+## 6. Real-Data Community Detection
+
+### Environment
+
+- Neo4j: 2026.10.1
+- GDS: 2026.10.1
+- Container: chaintrace-real-gds
+- Dataset: Elliptic time steps 1–10
+
+### Undirected GDS Projection
+
+Executed:
+
+`queries/cypher/communities/project_undirected.cypher`
+
+Results:
+- Projection: chaintrace-undirected
+- Nodes: 58,097
+- Projected relationships: 143,464
+- Projection time: 140 ms
+- Memory after projection: 1,005 MiB / 3 GiB
+
+### Leiden Community Detection
+
+Executed:
+
+`queries/cypher/communities/leiden.cypher`
+
+Output:
+`/tmp/chaintrace-leiden-real.csv`
+
+Results:
+- Transactions assigned: 58,097
+- Unique transaction IDs: 58,097
+- Duplicate IDs: 0
+- Communities detected: 198
+- Largest community: 3,294 transactions
+- Smallest community: 9 transactions
+- Singleton communities: 0
+
+Top five communities:
+
+| Community ID | Transactions |
+|---|---:|
+| 149 | 3,294 |
+| 4 | 3,000 |
+| 60 | 2,949 |
+| 98 | 2,537 |
+| 47 | 2,339 |
+
+Classification totals:
+- Licit: 11,944
+- Illicit: 524
+- Unknown: 45,629
+
+Result: PASS
+
+### Louvain Community Detection
+
+Executed:
+
+`queries/cypher/communities/louvain.cypher`
+
+Output:
+`/tmp/chaintrace-louvain-real.csv`
+
+Results:
+- Transactions assigned: 58,097
+- Unique transaction IDs: 58,097
+- Duplicate IDs: 0
+- Communities detected: 163
+- Largest community: 3,203 transactions
+- Smallest community: 9 transactions
+- Singleton communities: 0
+
+Top five communities:
+
+| Community ID | Transactions |
+|---|---:|
+| 29133 | 3,203 |
+| 31690 | 3,006 |
+| 21146 | 2,586 |
+| 9 | 2,229 |
+| 37765 | 2,144 |
+
+Classification totals:
+- Licit: 11,944
+- Illicit: 524
+- Unknown: 45,629
+
+Result: PASS
+
+### Algorithm Comparison
+
+| Metric | Leiden | Louvain |
+|---|---:|---:|
+| Assigned transactions | 58,097 | 58,097 |
+| Detected communities | 198 | 163 |
+| Largest community | 3,294 | 3,203 |
+| Smallest community | 9 | 9 |
+| Singleton communities | 0 | 0 |
+
+Both algorithms assigned the same 58,097 transaction IDs.
+
+Louvain produced fewer communities than Leiden in
+this execution.
+
+Community identifiers are algorithm-specific and
+must not be compared directly.
+
+A full membership-similarity or modularity analysis
+has not yet been performed.
+
+### Limitations
+
+Results cover only Elliptic time steps 1–10.
+
+Community membership alone does not establish
+illicit activity, wallet ownership, or criminal
+association.
+
+## 7. Leiden–Louvain Membership Similarity
+
+### Method
+
+Compared the transaction-to-community assignments produced
+by Leiden and Louvain on the same undirected GDS projection.
+
+Used the Adjusted Rand Index (ARI), calculated from the
+contingency table of community assignments.
+
+The calculation is invariant to community ID labels.
+
+### Results
+
+- Transactions compared: 58,097
+- Leiden communities: 198
+- Louvain communities: 163
+- Adjusted Rand Index: 0.686216
+
+Both outputs contained exactly the same transaction IDs,
+with no duplicates.
+
+### Largest Leiden Community Overlap
+
+Leiden community 149:
+- Total transactions: 3,294
+
+Overlap with Louvain communities:
+
+| Louvain community | Shared transactions |
+|---|---:|
+| 29133 | 2,831 |
+| 29409 | 207 |
+| 27946 | 78 |
+| 30834 | 64 |
+| 27602 | 31 |
+
+The largest overlap is 2,831 / 3,294 = 85.94%.
+
+The remaining 463 transactions are distributed across
+other Louvain communities.
+
+### Interpretation
+
+The ARI indicates substantial agreement between the
+two community partitions, despite their different
+numbers of detected communities.
+
+The overlap analysis shows that the largest Leiden
+community shares most of its members with one Louvain
+community, but the partitions are not identical.
+
+An ARI of 0.686216 does not mean that 68.62% of
+transactions received identical community assignments.
+
+### Limitations
+
+These results are from one execution on Elliptic time
+steps 1–10.
+
+Algorithm stability across multiple runs and community
+quality metrics have not yet been evaluated.
+
+Community membership alone does not establish
+illicit behavior.
