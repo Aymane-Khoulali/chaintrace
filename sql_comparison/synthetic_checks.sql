@@ -1,5 +1,5 @@
 -- ChainTrace — SQL validation on the synthetic graph (run after synthetic_graph.sql)
--- Each check compares the query result with the expected rows (both directions of EXCEPT).
+-- Each check compares rows and duplicate counts (both directions of EXCEPT ALL).
 -- Expected values are derived from the fixture and from docs/cypher-query-design.md §11.
 
 CREATE TEMP TABLE check_results (test TEXT, result TEXT);
@@ -7,8 +7,8 @@ CREATE TEMP TABLE check_results (test TEXT, result TEXT);
 -- Helper: compares two JSON arrays of rows (order-insensitive)
 CREATE OR REPLACE FUNCTION pg_temp.same_rows(actual JSONB, expected JSONB) RETURNS TEXT AS $$
     SELECT CASE WHEN
-        NOT EXISTS (SELECT jsonb_array_elements(COALESCE(actual,'[]'))  EXCEPT SELECT jsonb_array_elements(expected))
-    AND NOT EXISTS (SELECT jsonb_array_elements(expected) EXCEPT SELECT jsonb_array_elements(COALESCE(actual,'[]')))
+        NOT EXISTS (SELECT jsonb_array_elements(COALESCE(actual,'[]'))  EXCEPT ALL SELECT jsonb_array_elements(expected))
+    AND NOT EXISTS (SELECT jsonb_array_elements(expected) EXCEPT ALL SELECT jsonb_array_elements(COALESCE(actual,'[]')))
     THEN 'PASS' ELSE 'FAIL — got ' || COALESCE(actual::text, '[]') END
 $$ LANGUAGE sql;
 
@@ -112,12 +112,16 @@ SELECT 'SJ2 two-hop self-join -900008',
          '[-900010]');
 
 INSERT INTO check_results
-SELECT 'SJ3 three-hop self-join -900011 (walk returns to seed)',
+SELECT 'SJ3 three-hop self-join -900011 (node-simple paths)',
        pg_temp.same_rows(
          (SELECT jsonb_agg(DISTINCT f3.dst_tx_id) FROM tx_flow f1
           JOIN tx_flow f2 ON f2.src_tx_id = f1.dst_tx_id
-          JOIN tx_flow f3 ON f3.src_tx_id = f2.dst_tx_id WHERE f1.src_tx_id = -900011),
-         '[-900011, -900014]');
+          JOIN tx_flow f3 ON f3.src_tx_id = f2.dst_tx_id
+          WHERE f1.src_tx_id = -900011
+            AND f1.dst_tx_id <> -900011
+            AND f2.dst_tx_id NOT IN (-900011, f1.dst_tx_id)
+            AND f3.dst_tx_id NOT IN (-900011, f1.dst_tx_id, f2.dst_tx_id)),
+         '[-900014]');
 
 -- Q07 / Q08 fan-in / fan-out (threshold 3, as in Mohamed's test)
 INSERT INTO check_results
@@ -159,3 +163,23 @@ BEGIN
 END $$;
 
 SELECT test, result FROM check_results ORDER BY test;
+
+-- Fail the SQL execution if any validation check fails.
+DO $$
+DECLARE
+    failed_count INTEGER;
+BEGIN
+    SELECT COUNT(*) INTO failed_count
+    FROM check_results
+    WHERE result <> 'PASS';
+
+    IF failed_count > 0 THEN
+        RAISE EXCEPTION
+            'Synthetic validation failed: % failing checks',
+            failed_count;
+    END IF;
+
+    RAISE NOTICE
+        'PASS: All % synthetic validation checks passed.',
+        (SELECT COUNT(*) FROM check_results);
+END $$;
