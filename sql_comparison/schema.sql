@@ -1,4 +1,4 @@
--- ChainTrace — PostgreSQL relational model 
+-- ChainTrace — PostgreSQL relational model
 -- Mirrors the Neo4j model: (:Transaction)-[:FLOW_TO]->(:Transaction)
 
 CREATE TABLE IF NOT EXISTS transactions (

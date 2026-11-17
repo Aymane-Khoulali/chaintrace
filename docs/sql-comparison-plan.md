@@ -15,7 +15,7 @@ the same results before comparing performance (FR-11, Q14).
 ## 2. Relational Model (PostgreSQL)
 
 | Neo4j | PostgreSQL |
-|---|---|
+| --- | --- |
 | `:Transaction` node | row in `transactions` |
 | `tx_id` uniqueness constraint | `PRIMARY KEY (tx_id)` |
 | `:FLOW_TO` relationship | row in `tx_flow` (`src_tx_id` → `dst_tx_id`) |
@@ -44,6 +44,7 @@ CREATE INDEX idx_tx_flow_dst_src ON tx_flow (dst_tx_id, src_tx_id);
 ```
 
 Design decisions:
+
 - Original Elliptic `txId` kept as `tx_id` (no surrogate key), so results
   can be compared id by id with Neo4j.
 - Same normalized labels as Neo4j; `CHECK` rejects any other value.
@@ -51,7 +52,6 @@ Design decisions:
 - The primary key of `tx_flow` starts with `src_tx_id`, so it already
   serves outgoing traversals (Q03, Q06). A second index on
   `(dst_tx_id, src_tx_id)` serves incoming traversals.
-
 
 ## 3. Feature Storage Decision
 
@@ -61,7 +61,7 @@ in one `DOUBLE PRECISION[]` column (position 1 in SQL = `feature_1`,
 PostgreSQL arrays start at 1).
 
 | Option | Decision |
-|---|---|
+| --- | --- |
 | Array column | **Chosen** — equivalent to the Neo4j list property, order preserved |
 | 165 columns `f1…f165` | Rejected — heavy schema, no query filters on a single feature |
 | EAV table `(tx_id, feature_idx, value)` | Rejected — 203,769 × 165 ≈ 33.6 M rows |
@@ -71,7 +71,7 @@ PostgreSQL arrays start at 1).
 ## 4. Relational vs Graph Model
 
 | Aspect | PostgreSQL | Neo4j |
-|---|---|---|
+| --- | --- | --- |
 | 1-hop neighbours | B-tree index lookup on `tx_flow` | follows relationships stored on the node (index-free adjacency) |
 | k-hop tracing | `WITH RECURSIVE` or one self-join per hop | variable-length pattern `*1..k` |
 | Query readability | SQL grows with depth | short, close to the question |
@@ -91,14 +91,17 @@ Cypher versions are indicative; the final Cypher comes from Aymane
 (Q01–Q06) and Mohamed (Q07–Q09).
 
 ### Q01 — Find transaction by ID
+
 ```sql
 SELECT tx_id, classification, time_step
 FROM transactions
 WHERE tx_id = :tx_id;
 ```
+
 Cypher: `MATCH (t:Transaction {tx_id: $tx_id}) RETURN t.tx_id, t.classification, t.time_step`
 
 ### Q02 — Incoming transactions (1 hop)
+
 ```sql
 SELECT s.tx_id, s.classification
 FROM tx_flow f
@@ -106,13 +109,16 @@ JOIN transactions s ON s.tx_id = f.src_tx_id
 WHERE f.dst_tx_id = :tx_id
 ORDER BY s.tx_id;
 ```
+
 Cypher: `MATCH (s:Transaction)-[:FLOW_TO]->(:Transaction {tx_id: $tx_id}) RETURN s.tx_id, s.classification ORDER BY s.tx_id`
 
 ### Q03 — Outgoing transactions (1 hop)
+
 Same query with `f.src_tx_id = :tx_id` and a join on `f.dst_tx_id`.
 Cypher: `MATCH (:Transaction {tx_id: $tx_id})-[:FLOW_TO]->(d:Transaction) RETURN d.tx_id, d.classification ORDER BY d.tx_id`
 
 ### Q06 — Downstream tracing within k hops (`WITH RECURSIVE`)
+
 ```sql
 WITH RECURSIVE reach (tx_id, depth) AS (
     SELECT f.dst_tx_id, 1
@@ -131,12 +137,15 @@ WHERE r.tx_id <> :tx_id
 GROUP BY r.tx_id, t.classification
 ORDER BY r.tx_id;
 ```
+
 Cypher:
+
 ```cypher
 MATCH p = (s:Transaction {tx_id: $tx_id})-[:FLOW_TO*1..k]->(t:Transaction)
 WHERE t <> s
 RETURN t.tx_id, t.classification, min(length(p)) AS depth ORDER BY t.tx_id
 ```
+
 - `UNION` (not `UNION ALL`) removes duplicate `(tx_id, depth)` rows at each
   level: when two paths reach the same transaction, the work is not doubled.
 - `MIN(depth)` keeps the shortest distance, like `min(length(p))` in Cypher.
@@ -145,11 +154,13 @@ RETURN t.tx_id, t.classification, min(length(p)) AS depth ORDER BY t.tx_id
   insert a validated integer (1–10). In SQL, `:k` is a normal parameter.
 
 ### Q05 — Upstream tracing within k hops
+
 Same as Q06 with the direction reversed (`f.dst_tx_id = r.tx_id`, returning
 `f.src_tx_id`). Uses `idx_tx_flow_dst_src`; without it every level becomes
 a full scan of `tx_flow` (index experiment, see benchmark-methodology.md).
 
 ### Q04 — Transactions within k hops of an illicit transaction (both directions)
+
 ```sql
 WITH RECURSIVE reach (tx_id, depth) AS (
     SELECT n.nb, 1
@@ -172,11 +183,13 @@ WHERE r.tx_id <> :tx_id
 GROUP BY r.tx_id, t.classification
 ORDER BY r.tx_id;
 ```
+
 Cypher: `MATCH p = (s:Transaction {tx_id: $tx_id})-[:FLOW_TO*1..k]-(t) WHERE t <> s RETURN t.tx_id, t.classification, min(length(p)) AS depth`
 `LATERAL` follows both directions while referencing the recursive CTE only
 once (a PostgreSQL rule). The seed is chosen among `classification = 'illicit'`.
 
 ### Fixed-depth self-joins (comparison required by the project brief)
+
 ```sql
 -- exactly 3 hops downstream
 SELECT DISTINCT f3.dst_tx_id AS tx_id
@@ -186,7 +199,9 @@ JOIN tx_flow f3 ON f3.src_tx_id = f2.dst_tx_id
 WHERE f1.src_tx_id = :tx_id
 ORDER BY tx_id;
 ```
+
 Cypher: `MATCH (s:Transaction {tx_id: $tx_id})-[:FLOW_TO*3]->(t) RETURN DISTINCT t.tx_id ORDER BY t.tx_id`
+
 - One `JOIN` per hop: depth must be known when writing the SQL, while
   Cypher only changes one number.
 - Self-joins return transactions at **exactly** k hops; `WITH RECURSIVE`
@@ -194,6 +209,7 @@ Cypher: `MATCH (s:Transaction {tx_id: $tx_id})-[:FLOW_TO*3]->(t) RETURN DISTINCT
 - 2-hop and 3-hop versions will be benchmarked.
 
 ### Q07 / Q08 — High fan-in / fan-out transactions
+
 ```sql
 -- Q07 fan-in (Q08: group by src_tx_id instead)
 SELECT f.dst_tx_id AS tx_id, t.classification, COUNT(*) AS in_degree
@@ -204,9 +220,11 @@ HAVING COUNT(*) >= :min_degree
 ORDER BY in_degree DESC, tx_id
 LIMIT :limit;
 ```
+
 Cypher: `MATCH (t:Transaction) WITH t, COUNT { ()-[:FLOW_TO]->(t) } AS in_degree WHERE in_degree >= $min_degree RETURN t.tx_id, t.classification, in_degree ORDER BY in_degree DESC, t.tx_id LIMIT $limit`
 
 ### Not reproduced in SQL
+
 Q09 (chains), Q10–Q12 (centrality, communities) are graph-analytics tasks
 (Mohamed's workstream) and are out of the SQL comparison scope, except
 possibly a simple chain query if time allows.
@@ -217,6 +235,7 @@ A performance comparison is only valid if both systems answer the same
 question with the same rows.
 
 ### 6.1 Same input data
+
 - Both databases are loaded from the same preprocessed output of the
   ingestion pipeline (same subset, same labels, same feature order).
 - After loading, we compare in both systems: number of transactions,
@@ -224,6 +243,7 @@ question with the same rows.
   and in/out-degree distributions. Any difference blocks the benchmark.
 
 ### 6.2 Same results
+
 - Every query has an explicit `ORDER BY` on both sides (Neo4j has no
   implicit order).
 - Results are normalized (ids and depths as integers, labels as text,
@@ -232,6 +252,7 @@ question with the same rows.
 - SQL and Cypher must produce the same hash before any timing is reported.
 
 ### 6.3 Validation steps
+
 1. **Small hand-built graph** (about 18 transactions) containing a fan-out,
    a fan-in, a chain, a diamond (two paths to the same node) and an isolated
    node, with expected answers written by hand.
@@ -241,8 +262,9 @@ question with the same rows.
    comparison for every benchmarked query, seed and depth.
 
 ### 6.4 Known semantic differences
+
 | Difference | Handling |
-|---|---|
+| --- | --- |
 | Cypher never reuses a relationship in a path; SQL walks can | Only matters with cycles; Bitcoin flows should form a DAG (to verify). We compare reachable sets and minimum depth, which are identical anyway |
 | Cypher `*1..k` enumerates paths; SQL `UNION` deduplicates per level | Same answer, different cost — reported as a finding |
 | Result ordering | Explicit `ORDER BY` on both sides |
@@ -262,7 +284,7 @@ question with the same rows.
 7. With Mohamed: representative graph-analysis workloads (fan-in/fan-out
    thresholds, chain depth) so that Q07–Q09 benchmarks use realistic parameters.
 
-## 8. Limitations       
+## 8. Limitations
 
 - The comparison runs on one laptop with Docker; results are relative,
   not absolute.

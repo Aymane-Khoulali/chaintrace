@@ -1,4 +1,4 @@
-# ChainTrace — SQL Synthetic Validation (Option C)
+# ChainTrace — SQL Synthetic Validation
 
 **Author:** Aya Cheqri
 **Date:** 2026-11-17
