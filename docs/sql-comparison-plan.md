@@ -197,10 +197,21 @@ FROM tx_flow f1
 JOIN tx_flow f2 ON f2.src_tx_id = f1.dst_tx_id
 JOIN tx_flow f3 ON f3.src_tx_id = f2.dst_tx_id
 WHERE f1.src_tx_id = :tx_id
+  AND f1.dst_tx_id <> :tx_id
+  AND f2.dst_tx_id NOT IN (:tx_id, f1.dst_tx_id)
+  AND f3.dst_tx_id NOT IN (:tx_id, f1.dst_tx_id, f2.dst_tx_id)
 ORDER BY tx_id;
 ```
 
-Cypher: `MATCH (s:Transaction {tx_id: $tx_id})-[:FLOW_TO*3]->(t) RETURN DISTINCT t.tx_id ORDER BY t.tx_id`
+Cypher (node-simple paths):
+
+```cypher
+MATCH p = (s:Transaction {tx_id: $tx_id})-[:FLOW_TO*3]->(t)
+WHERE all(n IN nodes(p)
+          WHERE single(m IN nodes(p) WHERE m = n))
+RETURN DISTINCT t.tx_id AS tx_id
+ORDER BY tx_id
+```
 
 - One `JOIN` per hop: depth must be known when writing the SQL, while
   Cypher only changes one number.
@@ -265,7 +276,9 @@ question with the same rows.
 
 | Difference | Handling |
 | --- | --- |
-| Cypher never reuses a relationship in a path; SQL walks can | Only matters with cycles; Bitcoin flows should form a DAG (to verify). We compare reachable sets and minimum depth, which are identical anyway |
+| Reachability Q04–Q06 | Compare distinct reachable transactions and minimum hop distances, excluding the seed. Cyclic walks must not create extra output rows. |
+| Exact-hop investigative tracing | Use node-simple paths in both databases: no transaction node may repeat within a path. PostgreSQL self-joins enforce pairwise node uniqueness; Cypher checks `nodes(p)`. |
+| Traversal execution | Cypher variable-length patterns and SQL recursive CTEs can enumerate different intermediate paths. Compare equivalent outputs before interpreting timing differences. |
 | Cypher `*1..k` enumerates paths; SQL `UNION` deduplicates per level | Same answer, different cost — reported as a finding |
 | Result ordering | Explicit `ORDER BY` on both sides |
 

@@ -96,7 +96,7 @@ never affects teammates' data. No `DROP DATABASE`, no global `DETACH DELETE`.
 
 | ID | Change | Query | Expected effect | Evidence |
 |---|---|---|---|---|
-| **E1** (required) | PostgreSQL with vs without `idx_tx_flow_dst_src` | Q05 upstream (k = 1, 3, 6), Q07 fan-in | without the index, each recursion level becomes a `Seq Scan` on `tx_flow` | latency table + both `EXPLAIN (ANALYZE, BUFFERS)` plans |
+| **E1** (required) | PostgreSQL with vs without `idx_tx_flow_dst_src` | Q05 upstream (k = 1, 3, 6), Q07 fan-in | removing the index may change scan or join choices; record the actual plans and measured latency | latency table + both `EXPLAIN (ANALYZE, BUFFERS)` plans |
 | **E2** | Neo4j with vs without the uniqueness constraint on `tx_id` (separate container) | Q01, seed lookup of Q06 | `NodeByLabelScan` instead of `NodeUniqueIndexSeek` | `PROFILE` before/after + latency |
 | **E3** | PostgreSQL features inline vs separate `transaction_features` table | Q01, Q06 (k = 6), count by classification | smaller main table → fewer buffers read | table sizes + buffers + latency |
 | **E4** (optional) | ingestion method: PostgreSQL `COPY` vs batched `INSERT … ON CONFLICT DO NOTHING` vs Neo4j batched `MERGE` | ingestion of S | separates the effect of the engine from the loading method | ingestion table |
