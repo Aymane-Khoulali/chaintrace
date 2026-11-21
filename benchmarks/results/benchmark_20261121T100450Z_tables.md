@@ -9,7 +9,7 @@ Cells with identical SQL/Cypher results: 431/431
 ## Downstream tracing (Q06) — 5 deepest seeds
 
 | k | median_rows | postgres_ms | neo4j_client_ms | neo4j_server_ms | pg_over_neo4j_client |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | 14 | 0.784 | 3.195 | 1.000 | 0.245 |
 | 2 | 92 | 1.162 | 10.003 | 1.500 | 0.116 |
 | 3 | 207 | 1.800 | 9.525 | 1.000 | 0.189 |
@@ -20,7 +20,7 @@ Cells with identical SQL/Cypher results: 431/431
 ## Upstream tracing (Q05) — 5 deepest seeds
 
 | k | median_rows | postgres_ms | neo4j_client_ms | neo4j_server_ms | pg_over_neo4j_client |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | 182 | 1.081 | 10.201 | 1.000 | 0.106 |
 | 2 | 335 | 1.704 | 15.251 | 2.000 | 0.112 |
 | 3 | 503 | 2.350 | 20.024 | 2.000 | 0.117 |
@@ -31,7 +31,7 @@ Cells with identical SQL/Cypher results: 431/431
 ## Lookups, 1-hop and fixed-depth self-joins (all seeds)
 
 | query | postgres_ms | neo4j_client_ms | neo4j_server_ms | neo4j_driver_overhead_ms |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Q01_lookup | 0.774 | 2.750 | 1.000 | 1.750 |
 | Q02_incoming | 0.803 | 3.551 | 1.000 | 2.551 |
 | Q03_outgoing | 0.757 | 3.002 | 1.000 | 2.002 |
@@ -41,7 +41,7 @@ Cells with identical SQL/Cypher results: 431/431
 ## Fan-in / fan-out
 
 | query | postgres_ms | neo4j_client_ms | neo4j_server_ms |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | fan_in >= 5 | 29.584 | 34.034 | 26.000 |
 | fan_in >= 10 | 22.466 | 32.641 | 25.500 |
 | fan_in >= 20 | 20.158 | 28.923 | 23.500 |
@@ -52,7 +52,7 @@ Cells with identical SQL/Cypher results: 431/431
 ## Experiment E1 — incoming-flow index
 
 | state | k | median_of_medians_ms | plan_scans | shared_blocks |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | with_index | 1 | 0.704 | ['Index Only Scan'] | 20 |
 | with_index | 3 | 0.741 | ['Index Only Scan'] | 56 |
 | with_index | 6 | 0.740 | ['Index Only Scan'] | 56 |
@@ -63,7 +63,6 @@ Cells with identical SQL/Cypher results: 431/431
 ## Ingestion (same machine)
 
 | System | Seconds |
-|---|---:|
+| --- | ---: |
 | PostgreSQL (COPY) | 26.194 |
 | Neo4j (batched MERGE) | 48.189 |
-
