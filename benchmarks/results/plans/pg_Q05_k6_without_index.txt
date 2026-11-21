@@ -1,0 +1,28 @@
+GroupAggregate  (cost=15045.45..15048.10 rows=151 width=12) (actual time=13.683..13.687 rows=2 loops=1)
+  Group Key: reach.tx_id
+  Buffers: shared hit=776
+  CTE reach
+    ->  Recursive Union  (cost=0.00..15036.57 rows=152 width=12) (actual time=1.182..13.671 rows=2 loops=1)
+          Buffers: shared hit=776
+          ->  Seq Scan on tx_flow  (cost=0.00..1284.65 rows=2 width=12) (actual time=1.180..3.632 rows=2 loops=1)
+                Filter: (dst_tx_id = 16809915)
+                Rows Removed by Filter: 71730
+                Buffers: shared hit=388
+          ->  Hash Join  (cost=0.54..1375.04 rows=15 width=12) (actual time=10.035..10.036 rows=0 loops=1)
+                Hash Cond: (f.dst_tx_id = r.tx_id)
+                Buffers: shared hit=388
+                ->  Seq Scan on tx_flow f  (cost=0.00..1105.32 rows=71732 width=16) (actual time=0.003..4.163 rows=71732 loops=1)
+                      Buffers: shared hit=388
+                ->  Hash  (cost=0.45..0.45 rows=7 width=12) (actual time=0.005..0.006 rows=2 loops=1)
+                      Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                      ->  WorkTable Scan on reach r  (cost=0.00..0.45 rows=7 width=12) (actual time=0.003..0.003 rows=2 loops=1)
+                            Filter: (depth < '6'::smallint)
+  ->  Sort  (cost=8.88..9.26 rows=151 width=12) (actual time=13.677..13.678 rows=2 loops=1)
+        Sort Key: reach.tx_id
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=776
+        ->  CTE Scan on reach  (cost=0.00..3.42 rows=151 width=12) (actual time=1.183..13.672 rows=2 loops=1)
+              Filter: (tx_id <> 16809915)
+              Buffers: shared hit=776
+Planning Time: 0.164 ms
+Execution Time: 13.739 ms

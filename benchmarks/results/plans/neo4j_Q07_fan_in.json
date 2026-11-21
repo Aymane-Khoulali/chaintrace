@@ -1,0 +1,151 @@
+{
+  "args": {
+    "Order": "n DESC, `t.tx_id` ASC",
+    "GlobalMemory": 12656,
+    "planner-impl": "IDP",
+    "Memory": 0,
+    "string-representation": "Cypher 25\n\nPlanner COST\n\nRuntime SLOTTED\n\nRuntime version 2026.10.1\n\n+------------------+----+------------------------------------+----------------+-------+---------+----------------+------------------------+-----------------------+\n| Operator         | Id | Details                            | Estimated Rows | Rows  | DB Hits | Memory (Bytes) | Page Cache Hits/Misses | Ordered by            |\n+------------------+----+------------------------------------+----------------+-------+---------+----------------+------------------------+-----------------------+\n| +ProduceResults  |  0 | `t.tx_id`, n                       |            100 |   100 |       0 |              0 |                    0/0 |                       |\n| |                +----+------------------------------------+----------------+-------+---------+----------------+------------------------+                       |\n| +Top             |  1 | n DESC, `t.tx_id` ASC LIMIT 100    |            100 |   100 |       0 |          12592 |                    0/0 | n DESC, `t.tx_id` ASC |\n| |                +----+------------------------------------+----------------+-------+---------+----------------+------------------------+-----------------------+\n| +Projection      |  2 | t.tx_id AS `t.tx_id`               |          17429 |  1691 |    1691 |                |                    0/0 |                       |\n| |                +----+------------------------------------+----------------+-------+---------+----------------+------------------------+-----------------------+\n| +Filter          |  3 | n >= $min_degree                   |          17429 |  1691 |       0 |                |                    0/0 |                       |\n| |                +----+------------------------------------+----------------+-------+---------+----------------+------------------------+-----------------------+\n| +Projection      |  4 | getDegree((t)<-[:FLOW_TO]-()) AS n |          58097 | 58097 |   58097 |                |                    0/0 |                       |\n| |                +----+------------------------------------+----------------+-------+---------+----------------+------------------------+-----------------------+\n| +NodeByLabelScan |  5 | t:Transaction                      |          58097 | 58097 |   58098 |                |                    0/0 |                       |\n+------------------+----+------------------------------------+----------------+-------+---------+----------------+------------------------+-----------------------+\n\nTotal database accesses: 117886, total allocated memory: 12656\n",
+    "runtime": "SLOTTED",
+    "runtime-impl": "SLOTTED",
+    "version": "25",
+    "DbHits": 0,
+    "Details": "`t.tx_id`, n",
+    "planner-version": "2026.10.1",
+    "runtime-version": "2026.10.1",
+    "Id": 0,
+    "EstimatedRows": 100.0,
+    "planner": "COST",
+    "PageCacheMisses": 0,
+    "Rows": 100,
+    "PageCacheHits": 0
+  },
+  "pageCacheMisses": 0,
+  "children": [
+    {
+      "args": {
+        "Order": "n DESC, `t.tx_id` ASC",
+        "Details": "n DESC, `t.tx_id` ASC LIMIT 100",
+        "Memory": 12592,
+        "Id": 1,
+        "EstimatedRows": 100.0,
+        "PageCacheMisses": 0,
+        "DbHits": 0,
+        "Rows": 100,
+        "PageCacheHits": 0
+      },
+      "pageCacheMisses": 0,
+      "children": [
+        {
+          "args": {
+            "Details": "t.tx_id AS `t.tx_id`",
+            "Id": 2,
+            "PageCacheMisses": 0,
+            "EstimatedRows": 17429.1,
+            "DbHits": 1691,
+            "Rows": 1691,
+            "PageCacheHits": 0
+          },
+          "pageCacheMisses": 0,
+          "children": [
+            {
+              "args": {
+                "Details": "n >= $min_degree",
+                "Id": 3,
+                "PageCacheMisses": 0,
+                "EstimatedRows": 17429.1,
+                "DbHits": 0,
+                "Rows": 1691,
+                "PageCacheHits": 0
+              },
+              "pageCacheMisses": 0,
+              "children": [
+                {
+                  "args": {
+                    "Details": "getDegree((t)<-[:FLOW_TO]-()) AS n",
+                    "Id": 4,
+                    "PageCacheMisses": 0,
+                    "EstimatedRows": 58097.0,
+                    "DbHits": 58097,
+                    "Rows": 58097,
+                    "PageCacheHits": 0
+                  },
+                  "pageCacheMisses": 0,
+                  "children": [
+                    {
+                      "args": {
+                        "Details": "t:Transaction",
+                        "Id": 5,
+                        "PageCacheMisses": 0,
+                        "EstimatedRows": 58097.0,
+                        "DbHits": 58098,
+                        "Rows": 58097,
+                        "PageCacheHits": 0
+                      },
+                      "pageCacheMisses": 0,
+                      "dbHits": 58098,
+                      "identifiers": [
+                        "t"
+                      ],
+                      "operatorType": "NodeByLabelScan@neo4j",
+                      "rows": 58097,
+                      "pageCacheHitRatio": 0.0,
+                      "pageCacheHits": 0
+                    }
+                  ],
+                  "dbHits": 58097,
+                  "identifiers": [
+                    "t",
+                    "n"
+                  ],
+                  "operatorType": "Projection@neo4j",
+                  "rows": 58097,
+                  "pageCacheHitRatio": 0.0,
+                  "pageCacheHits": 0
+                }
+              ],
+              "dbHits": 0,
+              "identifiers": [
+                "t",
+                "n"
+              ],
+              "operatorType": "Filter@neo4j",
+              "rows": 1691,
+              "pageCacheHitRatio": 0.0,
+              "pageCacheHits": 0
+            }
+          ],
+          "dbHits": 1691,
+          "identifiers": [
+            "t",
+            "n",
+            "`t.tx_id`"
+          ],
+          "operatorType": "Projection@neo4j",
+          "rows": 1691,
+          "pageCacheHitRatio": 0.0,
+          "pageCacheHits": 0
+        }
+      ],
+      "dbHits": 0,
+      "identifiers": [
+        "t",
+        "n",
+        "`t.tx_id`"
+      ],
+      "operatorType": "Top@neo4j",
+      "rows": 100,
+      "pageCacheHitRatio": 0.0,
+      "pageCacheHits": 0
+    }
+  ],
+  "dbHits": 0,
+  "identifiers": [
+    "t",
+    "n",
+    "`t.tx_id`"
+  ],
+  "operatorType": "ProduceResults@neo4j",
+  "rows": 100,
+  "pageCacheHitRatio": 0.0,
+  "pageCacheHits": 0
+}

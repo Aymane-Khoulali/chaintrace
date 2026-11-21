@@ -1,0 +1,16 @@
+Limit  (cost=2316.04..2316.29 rows=100 width=16) (actual time=24.258..24.270 rows=100 loops=1)
+  Buffers: shared hit=388
+  ->  Sort  (cost=2316.04..2344.17 rows=11253 width=16) (actual time=24.256..24.261 rows=100 loops=1)
+        Sort Key: (count(*)) DESC, dst_tx_id
+        Sort Method: top-N heapsort  Memory: 31kB
+        Buffers: shared hit=388
+        ->  HashAggregate  (cost=1463.98..1885.95 rows=11253 width=16) (actual time=19.601..23.961 rows=1691 loops=1)
+              Group Key: dst_tx_id
+              Filter: (count(*) >= '5'::smallint)
+              Batches: 1  Memory Usage: 5649kB
+              Rows Removed by Filter: 43470
+              Buffers: shared hit=388
+              ->  Seq Scan on tx_flow  (cost=0.00..1105.32 rows=71732 width=8) (actual time=0.007..4.197 rows=71732 loops=1)
+                    Buffers: shared hit=388
+Planning Time: 0.079 ms
+Execution Time: 24.358 ms

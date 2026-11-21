@@ -1,0 +1,27 @@
+GroupAggregate  (cost=321.60..323.72 rows=121 width=12) (actual time=0.017..0.019 rows=0 loops=1)
+  Group Key: reach.tx_id
+  Buffers: shared hit=2
+  CTE reach
+    ->  Recursive Union  (cost=0.29..314.67 rows=122 width=12) (actual time=0.011..0.012 rows=0 loops=1)
+          Buffers: shared hit=2
+          ->  Index Only Scan using tx_flow_pkey on tx_flow  (cost=0.29..4.33 rows=2 width=12) (actual time=0.010..0.010 rows=0 loops=1)
+                Index Cond: (src_tx_id = 16809915)
+                Heap Fetches: 0
+                Buffers: shared hit=2
+          ->  Nested Loop  (cost=0.29..30.91 rows=12 width=12) (actual time=0.001..0.001 rows=0 loops=1)
+                ->  WorkTable Scan on reach r  (cost=0.00..0.45 rows=7 width=12) (actual time=0.001..0.001 rows=0 loops=1)
+                      Filter: (depth < '3'::smallint)
+                ->  Index Only Scan using tx_flow_pkey on tx_flow f  (cost=0.29..4.33 rows=2 width=16) (never executed)
+                      Index Cond: (src_tx_id = r.tx_id)
+                      Heap Fetches: 0
+  ->  Sort  (cost=6.93..7.23 rows=121 width=12) (actual time=0.016..0.017 rows=0 loops=1)
+        Sort Key: reach.tx_id
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=2
+        ->  CTE Scan on reach  (cost=0.00..2.75 rows=121 width=12) (actual time=0.012..0.012 rows=0 loops=1)
+              Filter: (tx_id <> 16809915)
+              Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=10 read=1
+Planning Time: 0.307 ms
+Execution Time: 0.058 ms
