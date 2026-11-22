@@ -1,0 +1,33 @@
+{
+  "generated_at": "2026-11-22T10:31:51+00:00",
+  "postgres_version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "time_steps": [
+    1,
+    10
+  ],
+  "method": "COPY via psycopg 3, schema with PK/FK/CHECK and incoming-flow index",
+  "timings_seconds": {
+    "transactions": 7.813,
+    "relationships": 0.449,
+    "analyze": 0.203,
+    "total": 8.465
+  },
+  "counts": {
+    "transactions": 58097,
+    "relationships": 71732,
+    "classification_counts": {
+      "illicit": 524,
+      "licit": 11944,
+      "unknown": 45629
+    }
+  },
+  "table_sizes_bytes": {
+    "transactions": 97206272,
+    "tx_flow": 9150464
+  },
+  "checks": {
+    "transactions_match": true,
+    "relationships_match": true,
+    "classification_counts_match": true
+  }
+}
