@@ -41,3 +41,33 @@ docker compose stop postgres
 ```
 
 Data is kept in the `postgres_data` Docker volume.
+
+## Load the development subset
+
+Requires the Elliptic CSV files in `data/raw/elliptic/` (see
+`docs/ingestion-guide.md`) and the Python 3.12 environment.
+
+```powershell
+python -m src.sql_comparison.load_postgres            # time steps 1-10
+python -m src.sql_comparison.load_postgres --replace  # reload (empties transactions and tx_flow only)
+```
+
+The loader reuses `src/ingestion` (same subset, labels, validation and
+feature order as Neo4j), loads with `COPY`, verifies counts and saves
+`docs/evidence/postgres-ingestion-results.json`.
+
+Results on 2026-11-20/21 (Windows 11, Docker Desktop, PostgreSQL 16.16):
+
+| Run | Transactions | Relationships | ANALYZE | Total |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 20.36 s | 1.28 s | 0.43 s | 22.07 s |
+| 2 | 23.58 s | 2.05 s | 0.57 s | 26.19 s |
+
+Loaded: 58,097 transactions, 71,732 relationships
+(524 illicit, 11,944 licit, 45,629 unknown), identical to the
+dataset exploration and the Neo4j ingestion. Table sizes:
+`transactions` 97 MB, `tx_flow` 9 MB.
+
+These timings are not yet comparable with the Neo4j timings in PR #12,
+which were measured on other machines; both systems will be measured
+on the same machine during the benchmark.
