@@ -1,157 +1,245 @@
-# ADR-001 — Transaction Graph Model
+# ADR-001 — Transaction-Centric Graph Model
 
-**Status:** Proposed
+**Status:** Accepted
+**Date accepted:** 2026-11-22
 **Owner:** Aymane Khoulali
 **Project:** ChainTrace
 
-## Context
+## 1. Context
 
 ChainTrace investigates directed relationships between Bitcoin
-transactions using the Elliptic dataset.
+transactions using the Elliptic Bitcoin Transaction Dataset.
 
-The system must support identifier lookup, incoming and outgoing
-relationships, bounded multi-hop tracing, structural pattern
-analysis, centrality, and community detection.
+The required workload includes:
 
-The design must remain reproducible and practical on a
-standard student laptop.
+- Transaction lookup by identifier
+- Incoming and outgoing relationship tracing
+- Bounded multi-hop exploration
+- Fan-in and fan-out analysis
+- Transaction-chain investigations
+- Degree and betweenness centrality
+- Community detection
+- Comparison with equivalent relational SQL queries
 
-## Decision
+The architecture must remain reproducible and practical on
+student hardware.
 
-Use a transaction-centric property graph in Neo4j.
+The source dataset contains transaction records, anonymized
+numerical attributes, classification labels, temporal periods,
+and directed relationships between transactions.
+
+It does not provide a complete mapping of transaction IDs
+to real-world wallet ownership or individual identities.
+
+## 2. Decision
+
+Adopt a transaction-centric property graph in Neo4j.
 
 ### Nodes
 
-Each transaction will be represented by a node labeled
-`Transaction`.
+Each transaction is represented by:
 
-Proposed properties:
-- `tx_id`: unique transaction identifier
-- `classification`: licit, illicit, unknown
-- `time_step`: temporal step
-- `features`: numerical attributes, storage strategy TBD
+    (:Transaction)
+
+Properties:
+
+| Property | Representation |
+|---|---|
+| `tx_id` | Unique integer identifier |
+| `classification` | illicit, licit, unknown |
+| `time_step` | Integer dataset period |
+| `features` | Ordered array of 165 numeric values |
+
+Source classification values are normalized:
+
+- `1` becomes `illicit`.
+- `2` becomes `licit`.
+- `unknown` remains `unknown`.
 
 ### Relationships
 
-Use directed `FLOW_TO` relationships:
+Directed transaction relationships are represented by:
 
-(:Transaction)-[:FLOW_TO]->(:Transaction)
+    (:Transaction)-[:FLOW_TO]->(:Transaction)
 
-The relationship direction follows the dataset edge list.
+Direction is inherited from the Elliptic source edge list.
 
-## Alternatives Considered
+No wallet ownership, transferred amount, or real-world identity
+is inferred from this relationship.
+
+### Identity and indexing
+
+A Neo4j uniqueness constraint is enforced on `Transaction.tx_id`.
+
+The associated supporting index enables indexed transaction
+identifier lookups.
+
+Additional classification or time-step indexes are not
+part of the verified implementation.
+
+## 3. Alternatives Considered
 
 ### Alternative A — Address-Centric Graph
 
-Model Bitcoin wallet addresses as nodes and transactions
-as relationships.
+Represent wallet addresses as nodes and payments as relationships.
 
-Rejected for the current dataset because the Elliptic
-transaction graph provides transaction identifiers and
-transaction-to-transaction relationships, rather than a
-complete wallet-address ownership graph.
+**Decision:** Rejected for the current implementation.
 
-An address-centric model would require additional source
-data and assumptions that are not justified here.
+The validated Elliptic input provides transaction-to-transaction
+relationships rather than sufficient address ownership data.
 
-### Alternative B — Two-Layer Transaction/Address Graph
+Introducing address-level nodes would require unsupported
+assumptions or additional datasets.
 
-Create separate Transaction and Address node types, with
-relationships connecting addresses to transactions.
+### Alternative B — Transaction/Address Two-Layer Graph
 
-Not selected because the required address-level data
-is not provided by the planned source dataset.
+Represent separate transaction and address entities with
+relationships connecting them.
 
-This approach may be revisited if a suitable additional
-data source becomes available.
+**Decision:** Not selected.
+
+The source data does not establish the address-level mapping
+needed to support this representation reliably.
+
+This alternative could be reconsidered with additional
+verified data.
 
 ### Alternative C — Relational-Only Model
 
-Store transactions and payment-flow relationships in
-relational tables and query them through SQL joins.
+Represent transactions and their directed relationships
+using PostgreSQL tables and SQL joins.
 
-Not selected as the primary implementation because
-ChainTrace requires frequent variable-depth graph
-traversals and structural network investigations.
+**Decision:** Not selected as the primary architecture.
 
-However, relational databases provide useful strengths
-for tabular reporting, referential constraints, and
-well-structured analytical queries.
+Variable-depth tracing and structural investigations are
+naturally represented as graph traversals.
 
-A PostgreSQL model will be implemented as a comparison
-baseline rather than being dismissed as universally slower.
+However, PostgreSQL remains a meaningful baseline for
+query correctness, performance comparison, and relational
+design evaluation.
 
-## Key Trade-offs
+The decision does not assume Neo4j is faster for every query.
 
-### Advantages
+## 4. Consequences
 
-- Direct representation of transaction connectivity.
-- Natural incoming/outgoing relationship traversal.
-- Support for variable-depth graph investigations.
-- Compatibility with graph analysis workflows.
+### Benefits
 
-### Limitations
+- Direct representation of transaction connectivity
+- Natural incoming and outgoing traversals
+- Bounded multi-hop investigation queries
+- Support for structural network analysis
+- Compatibility with centrality and community algorithms
+- Clear correspondence with the Elliptic edge list
 
-- Deep path enumeration may be computationally expensive.
-- Graph algorithms may require additional memory.
-- Some analytical aggregations may be simpler in SQL.
-- Unknown labels cannot be interpreted as confirmed illicit.
-- Source data does not establish real-world identities.
+### Costs and limitations
 
-## Consequences
+- Path enumeration can expand rapidly with traversal depth.
+- Graph algorithms may require substantial memory.
+- Some aggregations may be simpler in relational SQL.
+- The development subset does not represent the complete
+  classification distribution.
+- Unknown classification does not indicate legitimate
+  or illicit activity.
+- Transaction structure alone does not establish
+  wallet ownership or criminal behavior.
 
-- The ingestion pipeline must preserve unique transaction IDs.
-- Relationship endpoints must reference valid nodes.
-- The graph should support directed traversals.
-- Classification must remain available for filtering.
-- Indexing and query profiling must be evaluated.
-- Graph and SQL query semantics must be equivalent
-  in benchmarking experiments.
+## 5. Implementation Evidence
 
-## Validation Required
+The development subset uses Elliptic time steps 1–10.
 
-Before accepting this ADR:
+| Metric | Verified result |
+|---|---:|
+| Transaction nodes | 58,097 |
+| Directed FLOW_TO relationships | 71,732 |
+| Illicit transactions | 524 |
+| Licit transactions | 11,944 |
+| Unknown transactions | 45,629 |
 
-1. Verify actual Elliptic CSV structure and identifiers.
-2. Review data-quality findings with Ghizlane.
-3. Confirm investigation requirements with Mohamed.
-4. Confirm SQL comparison feasibility with Aya.
-5. Validate representative graph queries after ingestion.
+The Neo4j ingestion pipeline implements:
 
-## Decision Review
+- Source data validation
+- Classification normalization
+- Feature-array preparation
+- Transaction uniqueness enforcement
+- Parameterized batched writes
+- Relationship endpoint verification
+- Node and relationship count checks
 
-This ADR remains proposed until dataset exploration and
-team review confirm its assumptions.
+The actual database was inspected and confirmed to contain
+the `transaction_id_unique` uniqueness constraint and its
+online supporting range index.
 
-## Elliptic Dataset Mapping Update
+Previously recorded validation also confirmed 165-element
+feature arrays, temporal bounds, classification totals,
+and absence of unintended duplicate directed relationships.
 
-The initial architecture has been refined using Ghizlane's
-validated Elliptic dataset exploration.
+## 6. Analytical Validation
 
-The proposed common mapping is:
+The implemented graph supports:
 
-- Node label: `Transaction`
-- Unique identifier: `tx_id` (integer; source: `txId`)
-- Classification: `classification` (source: `class`)
-- Time step: `time_step` (integer; 1 through 49)
-- Features: `features` (ordered array of 165 numeric values)
-- Relationship: directed `FLOW_TO` (source: `txId1` to `txId2`)
+- Directed two-hop transaction-chain demonstrations
+- Fan-in and fan-out analysis
+- Degree-distribution measurements
+- Incoming, outgoing, and total degree centrality
+- Leiden and Louvain community detection
+- Sampled betweenness centrality
 
-Classification values are normalized as follows:
+The recorded development-subset community results include:
 
-- Source `1` becomes `illicit`.
-- Source `2` becomes `licit`.
-- Source `unknown` remains `unknown`.
+| Algorithm | Communities |
+|---|---:|
+| Leiden | 198 |
+| Louvain | 163 |
 
-Array position 0 corresponds to `feature_1`;
-position 164 corresponds to `feature_165`.
+Their recorded Adjusted Rand Index is 0.686216.
 
-For initial development, time steps 1–10 provide a
-58,097-node and 71,732-relationship subset.
+These results establish that the chosen graph structure
+supports the intended analytical workload.
 
-Full-dataset evaluation is preferred if resource testing
-confirms feasibility.
+They do not establish illicit behavior through community
+membership or graph position alone.
 
-The mapping is documented in `docs/graph-mapping.md`.
+## 7. Relational Comparison Validation
 
-**Status:** Proposed for team review and ingestion validation.
+The same development subset was independently loaded into
+PostgreSQL and Neo4j.
+
+The validation confirmed:
+
+- Matching transaction counts
+- Matching directed relationship counts
+- Identical transaction records under the validator
+- Identical directed relationship sets
+- Matching sampled feature vectors
+
+A real-database benchmark smoke test validated 33 SQL/Cypher
+comparison cells with no result mismatches.
+
+The complete historical benchmark was not rerun as part
+of that independent smoke test.
+
+## 8. Decision Outcome
+
+The decision is accepted because:
+
+1. The model is supported by the actual source dataset.
+2. The ingestion pipeline successfully populates it.
+3. The graph passes documented integrity checks.
+4. The required investigation queries execute against it.
+5. Centrality and community analyses have been validated.
+6. Equivalent relational data and selected query results
+   have been independently checked.
+
+The accepted decision applies to the validated development
+scope, not an untested production-scale deployment.
+
+## 9. Supporting Evidence
+
+- `docs/architecture.md`
+- `docs/graph-mapping.md`
+- `docs/schema-design.md`
+- `docs/ingestion-results.md`
+- `docs/evidence/phase4-real-data-analytics.md`
+- `docs/benchmark-methodology.md`
+- `docs/benchmark-results.md`
+- `docs/evidence/local/2026-11-22-reproducibility.md`

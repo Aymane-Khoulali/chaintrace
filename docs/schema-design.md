@@ -1,31 +1,75 @@
-# ChainTrace — Schema, Constraints & Indexing Strategy
+# ChainTrace — Validated Graph Schema and Indexing Strategy
 
-**Status:** Proposed — pending dataset validation
+**Status:** Implemented and validated on the development subset
 **Owner:** Aymane Khoulali
-**Database:** Neo4j Community Edition
+**Primary database:** Neo4j Community Edition
+**Last reviewed:** 2026-11-22
 
-## 1. Graph Schema
+## 1. Overview
 
-Node label: `Transaction`
+ChainTrace uses a transaction-centric property graph derived
+from the Elliptic Bitcoin Transaction Dataset.
 
-Proposed node properties:
-- `tx_id`: unique transaction identifier
-- `classification`: licit, illicit, unknown
-- `time_step`: dataset time step
-- `features`: numeric attributes; storage strategy TBD
+The implemented development subset covers time steps 1–10:
 
-Relationship type: `FLOW_TO`
+| Metric | Verified count |
+|---|---:|
+| Transaction nodes | 58,097 |
+| Directed FLOW_TO relationships | 71,732 |
 
-Pattern:
+The schema is designed around transaction lookup, directed
+multi-hop tracing, structural analysis, and graph algorithms.
+
+## 2. Transaction Node Model
+
+Every transaction is stored as a node labeled `Transaction`.
+
+| Property | Type | Description |
+|---|---|---|
+| `tx_id` | Integer | Unique transaction identifier |
+| `classification` | String | illicit, licit, or unknown |
+| `time_step` | Integer | Dataset period |
+| `features` | Numeric array | 165 anonymized numerical features |
+
+The classification values are normalized from the source:
+
+- `1` becomes `illicit`.
+- `2` becomes `licit`.
+- `unknown` remains `unknown`.
+
+All 58,097 imported transactions were previously verified
+to contain feature arrays of length 165.
+
+The time-step range was verified as 1–10.
+
+The numeric features must not be interpreted as known
+payment amounts or wallet identifiers.
+
+## 3. Directed Relationship Model
+
+The implemented relationship pattern is:
+
+```cypher
 (:Transaction)-[:FLOW_TO]->(:Transaction)
+```
 
-Relationship direction will match the Elliptic edge list.
+A source record `(txId1, txId2)` becomes:
 
-## 2. Uniqueness Constraint
+```text
+(txId1)-[:FLOW_TO]->(txId2)
+```
 
-Every transaction identifier should be unique.
+Relationship direction is preserved.
 
-Proposed Cypher:
+The validated development subset contains 71,732 directed
+FLOW_TO relationships.
+
+The ingestion validation checks endpoint integrity and
+avoids unintended duplicate directed relationships.
+
+## 4. Implemented Uniqueness Constraint
+
+The ingestion pipeline creates:
 
 ```cypher
 CREATE CONSTRAINT transaction_id_unique IF NOT EXISTS
@@ -33,19 +77,49 @@ FOR (t:Transaction)
 REQUIRE t.tx_id IS UNIQUE;
 ```
 
-This constraint prevents duplicate transaction identifiers
-when the property is present.
+This constraint was verified in the active Neo4j database.
 
-Neo4j creates a supporting index for this uniqueness
-constraint, so a separate index on `tx_id` is unnecessary.
+It provides transaction identity uniqueness for nodes
+carrying the `tx_id` property.
 
-Missing identifiers must be rejected by the Python validation
-pipeline because a uniqueness constraint alone does not
-require the property to exist.
+The Python preprocessing validation additionally rejects
+missing and invalid source identifiers.
 
-## 3. Candidate Indexes
+The uniqueness constraint is not, by itself, a guarantee
+that every possible Transaction node has a `tx_id` value.
 
-### Classification index
+## 5. Implemented Indexes
+
+The active Neo4j database was inspected using:
+
+```cypher
+SHOW CONSTRAINTS;
+SHOW INDEXES;
+```
+
+The ChainTrace-specific index verified was:
+
+| Name | Type | Property | State |
+|---|---|---|---|
+| `transaction_id_unique` | RANGE | `Transaction.tx_id` | ONLINE |
+
+This supporting index is managed by Neo4j as part of
+the uniqueness constraint.
+
+Creating an additional standalone range index on
+`Transaction.tx_id` is unnecessary for the current design.
+
+The active database also contains Neo4j token lookup
+indexes and an unrelated Facility uniqueness constraint.
+
+The Facility constraint belongs to a separate graph
+present in the same local database, not ChainTrace.
+
+## 6. Candidate Indexes — Not Implemented
+
+Two candidate property indexes were considered.
+
+### Classification
 
 ```cypher
 CREATE RANGE INDEX transaction_classification_idx IF NOT EXISTS
@@ -53,13 +127,9 @@ FOR (t:Transaction)
 ON (t.classification);
 ```
 
-Candidate use case:
-- Filtering transactions by classification.
+Potential use: selecting transactions by classification.
 
-We must measure whether the index provides meaningful
-benefits before including it in the final schema.
-
-### Time-step index
+### Time step
 
 ```cypher
 CREATE RANGE INDEX transaction_time_step_idx IF NOT EXISTS
@@ -67,114 +137,113 @@ FOR (t:Transaction)
 ON (t.time_step);
 ```
 
-Candidate use case:
-- Selecting transactions from particular temporal steps.
+Potential use: filtering particular temporal periods.
 
-Index usefulness depends on the final query workload
-and the selectivity of the data.
+Neither candidate index was installed in the verified
+local Neo4j schema.
 
-## 4. Query Design
+They remain design alternatives rather than implemented
+optimizations.
 
-| Query | Proposed strategy |
+Their usefulness must be evaluated through representative
+queries and execution plans before adoption.
+
+## 7. Query-Driven Design
+
+| Query pattern | Graph strategy |
 |---|---|
-| Transaction lookup | Indexed `tx_id` match |
+| Transaction lookup | Match unique `tx_id` |
 | Incoming flows | Traverse incoming `FLOW_TO` |
 | Outgoing flows | Traverse outgoing `FLOW_TO` |
-| Multi-hop tracing | Bounded directed traversal |
-| Illicit-neighborhood investigation | Indexed starting-node lookup, then traversal |
-| Fan-in | Count incoming relationships |
-| Fan-out | Count outgoing relationships |
-| Transaction chains | Bounded path matching |
-| Centrality | Graph algorithms / supported alternative |
-| Communities | Graph algorithms / supported alternative |
+| Multi-hop tracing | Bounded directed relationship traversal |
+| Fan-in | Count distinct incoming neighbors |
+| Fan-out | Count distinct outgoing neighbors |
+| Chains | Bounded path matching |
+| Degree centrality | Cypher or GDS algorithm |
+| Betweenness centrality | Sampled GDS algorithm |
+| Communities | Leiden and Louvain GDS algorithms |
 
-## 5. Query Profiling Plan
+The graph model directly represents relationships
+needed by the investigation workload.
 
-For representative queries:
+## 8. Constraints and Query Performance
 
-1. Run `EXPLAIN` to inspect the planned operators.
-2. Run `PROFILE` to inspect actual execution behavior.
-3. Record query parameters and dataset size.
-4. Measure repeated execution times.
-5. Evaluate at least one indexing or modeling choice.
-6. Compare the results and interpret differences.
+Indexes can improve suitable selective property lookups.
 
-`EXPLAIN` and `PROFILE` will not be run on the
-production-sized graph until ingestion is ready.
+They do not automatically accelerate every traversal,
+aggregation, or graph algorithm.
 
-## 6. Indexing Trade-offs
+Indexing also introduces storage and update costs.
 
-Advantages:
-- Faster selective property lookups where useful.
-- Efficient transaction identifier matching.
-- Potential performance improvements for filtered queries.
+The implemented transaction uniqueness constraint provides
+both identity enforcement and indexed lookup support.
 
-Costs:
-- Additional storage.
-- Index maintenance during writes.
-- Some indexes may be unused or provide little benefit.
+Further indexing decisions should be based on measured
+query profiles and representative workloads.
 
-Indexes are not assumed to accelerate relationship traversal
-itself; they primarily assist suitable property lookups.
+## 9. Data Integrity Validation
 
-## 7. Graph Integrity
+The ingestion and independent validation processes cover:
 
-The ingestion pipeline must verify:
-- Transaction identifiers are present and unique.
-- Relationship endpoints reference existing transactions.
-- Classification values follow the agreed mapping.
-- No unintended duplicate relationships are introduced.
-- Imported node and relationship counts match expectations.
+- Unique transaction identifiers
+- Valid classification values
+- Valid time-step bounds
+- Exactly 165 numerical features per transaction
+- Valid directed relationship endpoints
+- Duplicate relationship checks
+- Expected imported node and edge counts
+- PostgreSQL/Neo4j transaction equivalence
+- PostgreSQL/Neo4j directed-edge equivalence
 
-## 8. Pending Decisions
+The independent cross-database validation confirmed:
 
-- Confirm actual identifier types with Ghizlane.
-- Confirm feature representation.
-- Decide whether a subset is needed.
-- Validate candidate indexes through PROFILE.
-- Select traversal bounds and output limits.
-- Confirm algorithm compatibility with Neo4j Community.
-- Review SQL query equivalence with Aya.
+| Check | Result |
+|---|---|
+| Transactions | 58,097 in each database |
+| Relationships | 71,732 in each database |
+| Transaction sets | Identical under the validator |
+| Directed-edge sets | Identical |
+| Feature sample | 200 matched |
 
-## 9. Implementation Status
+The feature-vector check was sampled rather than exhaustive.
 
-This document contains proposed Cypher schema statements.
+## 10. Reproducibility
 
-No schema constraints or indexes have been applied as part
-of this design step.
+Relevant files:
 
-The final schema will be implemented after dataset validation
-and team review.
+- `src/ingestion/preprocess.py`
+- `src/ingestion/validate.py`
+- `src/ingestion/load_neo4j.py`
+- `src/ingestion/run_ingestion.py`
+- `docs/graph-mapping.md`
+- `docs/ingestion-guide.md`
+- `docs/evidence/local/2026-11-22-reproducibility.md`
 
-## Elliptic Dataset Mapping Update
+The initial ingestion runner refuses to ingest when
+Transaction/FLOW_TO records already exist.
 
-The initial architecture has been refined using Ghizlane's
-validated Elliptic dataset exploration.
+A fresh database or explicitly controlled loading workflow
+is required for a clean reproduction.
 
-The proposed common mapping is:
+Do not clear an existing graph without first identifying
+and preserving unrelated data.
 
-- Node label: `Transaction`
-- Unique identifier: `tx_id` (integer; source: `txId`)
-- Classification: `classification` (source: `class`)
-- Time step: `time_step` (integer; 1 through 49)
-- Features: `features` (ordered array of 165 numeric values)
-- Relationship: directed `FLOW_TO` (source: `txId1` to `txId2`)
+## 11. Limitations and Future Improvements
 
-Classification values are normalized as follows:
+- The validated database contains only time steps 1–10.
+- The graph model does not identify real-world wallets.
+- Anonymized features have limited interpretation.
+- Additional property indexes require measured justification.
+- Graph algorithms can require significant memory.
+- Unbounded path enumeration can be computationally expensive.
+- Production deployment, replication, and distributed
+  operation are outside the implemented scope.
 
-- Source `1` becomes `illicit`.
-- Source `2` becomes `licit`.
-- Source `unknown` remains `unknown`.
+## 12. References
 
-Array position 0 corresponds to `feature_1`;
-position 164 corresponds to `feature_165`.
-
-For initial development, time steps 1–10 provide a
-58,097-node and 71,732-relationship subset.
-
-Full-dataset evaluation is preferred if resource testing
-confirms feasibility.
-
-The mapping is documented in `docs/graph-mapping.md`.
-
-**Status:** Proposed for team review and ingestion validation.
+- `docs/architecture.md`
+- `docs/requirements.md`
+- `docs/graph-mapping.md`
+- `docs/evidence/phase4-real-data-analytics.md`
+- `docs/benchmark-methodology.md`
+- `docs/benchmark-results.md`
