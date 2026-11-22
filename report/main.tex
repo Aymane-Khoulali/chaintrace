@@ -1,0 +1,155 @@
+\documentclass[11pt,a4paper,oneside]{report}
+
+% --------------------------------------------------
+% Encoding and typography
+% --------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% --------------------------------------------------
+% Page layout
+% --------------------------------------------------
+\usepackage[
+  a4paper,
+  margin=2.5cm
+]{geometry}
+
+\usepackage{setspace}
+\onehalfspacing
+
+% --------------------------------------------------
+% Mathematics, figures, tables
+% --------------------------------------------------
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+
+% --------------------------------------------------
+% References and links
+% --------------------------------------------------
+\usepackage[numbers]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+% --------------------------------------------------
+% Project settings
+% --------------------------------------------------
+\graphicspath{{figures/}{../docs/figures/}}
+
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+\begin{document}
+
+% ==================================================
+% TITLE PAGE
+% ==================================================
+\begin{titlepage}
+\centering
+
+\vspace*{1.5cm}
+
+{\Large Université Internationale de Rabat\par}
+
+\vspace{0.5cm}
+
+{\large School of Computer Science and Engineering\par}
+
+\vspace{2cm}
+
+{\Huge\bfseries ChainTrace\par}
+
+\vspace{0.5cm}
+
+{\LARGE Bitcoin Transaction Graph:\par}
+{\LARGE Tracing Illicit Funds\par}
+
+\vspace{1.5cm}
+
+{\Large Final Technical Project Report\par}
+
+\vspace{1.5cm}
+
+{\large
+Aymane Khoulali\\
+Ghizlane Chahid\\
+Mohamed Raiss\\
+Aya Cheqri
+\par}
+
+\vfill
+
+{\large Academic Year 2026--2027\par}
+
+\vspace{1cm}
+
+\end{titlepage}
+
+% ==================================================
+% FRONT MATTER
+% ==================================================
+\pagenumbering{roman}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+This report presents ChainTrace, a graph-based prototype
+for the investigation of directed Bitcoin transaction
+relationships using the Elliptic Bitcoin Transaction Dataset.
+
+The system combines Neo4j graph investigations and
+analytics with PostgreSQL-based relational comparison.
+
+The validated development subset contains 58,097
+transactions and 71,732 directed relationships.
+
+The project evaluates ingestion integrity, bounded
+transaction tracing, structural graph analysis,
+community detection, and SQL/Cypher query equivalence.
+
+Results are interpreted within the limitations of the
+anonymized dataset and the development-subset scope.
+
+\bigskip
+\noindent\textbf{Keywords:}
+Neo4j, Bitcoin, graph databases, Cypher, PostgreSQL,
+transaction tracing, graph analytics.
+
+\tableofcontents
+\clearpage
+
+\listoffigures
+\clearpage
+
+\listoftables
+\clearpage
+
+% ==================================================
+% MAIN CONTENT
+% ==================================================
+\pagenumbering{arabic}
+
+\include{chapters/01_introduction}
+\include{chapters/02_background}
+\include{chapters/03_architecture}
+\include{chapters/04_dataset}
+\include{chapters/05_ingestion}
+\include{chapters/06_analytics}
+\include{chapters/07_sql_comparison}
+\include{chapters/08_benchmarks}
+\include{chapters/09_distribution}
+\include{chapters/10_conclusion}
+
+% ==================================================
+% REFERENCES
+% ==================================================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
