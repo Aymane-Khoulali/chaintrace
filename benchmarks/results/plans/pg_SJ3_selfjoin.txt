@@ -1,0 +1,26 @@
+Unique  (cost=14.22..14.25 rows=5 width=8) (actual time=0.011..0.012 rows=0 loops=1)
+  Buffers: shared hit=2
+  ->  Sort  (cost=14.22..14.23 rows=5 width=8) (actual time=0.011..0.012 rows=0 loops=1)
+        Sort Key: f3.dst_tx_id
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=2
+        ->  Nested Loop  (cost=0.88..14.16 rows=5 width=8) (actual time=0.007..0.007 rows=0 loops=1)
+              Join Filter: ((f3.dst_tx_id <> f1.src_tx_id) AND (f3.dst_tx_id <> f1.dst_tx_id))
+              Buffers: shared hit=2
+              ->  Nested Loop  (cost=0.58..13.03 rows=3 width=24) (actual time=0.007..0.007 rows=0 loops=1)
+                    Buffers: shared hit=2
+                    ->  Index Only Scan using tx_flow_pkey on tx_flow f1  (cost=0.29..4.33 rows=2 width=16) (actual time=0.006..0.007 rows=0 loops=1)
+                          Index Cond: (src_tx_id = 16809915)
+                          Heap Fetches: 0
+                          Buffers: shared hit=2
+                    ->  Index Only Scan using tx_flow_pkey on tx_flow f2  (cost=0.29..4.33 rows=2 width=16) (never executed)
+                          Index Cond: (src_tx_id = f1.dst_tx_id)
+                          Filter: (dst_tx_id <> f1.src_tx_id)
+                          Heap Fetches: 0
+              ->  Index Only Scan using tx_flow_pkey on tx_flow f3  (cost=0.29..0.35 rows=2 width=16) (never executed)
+                    Index Cond: (src_tx_id = f2.dst_tx_id)
+                    Heap Fetches: 0
+Planning:
+  Buffers: shared hit=23 read=5
+Planning Time: 0.605 ms
+Execution Time: 0.059 ms

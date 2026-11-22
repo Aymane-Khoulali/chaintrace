@@ -1,0 +1,103 @@
+{
+  "args": {
+    "GlobalMemory": 64,
+    "planner-impl": "IDP",
+    "Memory": 0,
+    "string-representation": "Cypher 25\n\nPlanner COST\n\nRuntime SLOTTED\n\nRuntime version 2026.10.1\n\n+----------------------+----+-----------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------------------+\n| Operator             | Id | Details                                                                     | Estimated Rows | Rows | DB Hits | Memory (Bytes) | Page Cache Hits/Misses | Indexes Used             |\n+----------------------+----+-----------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------------------+\n| +ProduceResults      |  0 | `t.tx_id`, `t.classification`, `t.time_step`                                |              1 |    1 |       0 |              0 |                    0/0 |                          |\n| |                    +----+-----------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------------------+\n| +Projection          |  1 | cache[t.tx_id] AS `t.tx_id`, cache[t.classification] AS `t.classification`, |              1 |    1 |       0 |                |                    0/0 |                          |\n| |                    |    | cache[t.time_step] AS `t.time_step`                                         |                |      |         |                |                        |                          |\n| |                    +----+-----------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------------------+\n| +CacheProperties     |  2 | cache[t.classification], cache[t.time_step]                                 |              1 |    1 |       2 |                |                    0/0 |                          |\n| |                    +----+-----------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------------------+\n| +NodeUniqueIndexSeek |  3 | UNIQUE t:Transaction(tx_id) WHERE tx_id = $tx_id, cache[t.tx_id]            |              1 |    1 |       2 |                |                    0/0 | transaction_id_unique: 1 |\n+----------------------+----+-----------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------------------+\n\nTotal database accesses: 4, total allocated memory: 64\n",
+    "runtime": "SLOTTED",
+    "runtime-impl": "SLOTTED",
+    "version": "25",
+    "DbHits": 0,
+    "Details": "`t.tx_id`, `t.classification`, `t.time_step`",
+    "planner-version": "2026.10.1",
+    "runtime-version": "2026.10.1",
+    "Id": 0,
+    "EstimatedRows": 1.0,
+    "planner": "COST",
+    "PageCacheMisses": 0,
+    "Rows": 1,
+    "PageCacheHits": 0
+  },
+  "pageCacheMisses": 0,
+  "children": [
+    {
+      "args": {
+        "Details": "cache[t.tx_id] AS `t.tx_id`, cache[t.classification] AS `t.classification`, cache[t.time_step] AS `t.time_step`",
+        "Id": 1,
+        "PageCacheMisses": 0,
+        "EstimatedRows": 1.0,
+        "DbHits": 0,
+        "Rows": 1,
+        "PageCacheHits": 0
+      },
+      "pageCacheMisses": 0,
+      "children": [
+        {
+          "args": {
+            "Details": "cache[t.classification], cache[t.time_step]",
+            "Id": 2,
+            "PageCacheMisses": 0,
+            "EstimatedRows": 1.0,
+            "DbHits": 2,
+            "Rows": 1,
+            "PageCacheHits": 0
+          },
+          "pageCacheMisses": 0,
+          "children": [
+            {
+              "args": {
+                "Details": "UNIQUE t:Transaction(tx_id) WHERE tx_id = $tx_id, cache[t.tx_id]",
+                "Id": 3,
+                "UsedIndexes": "transaction_id_unique: 1",
+                "PageCacheMisses": 0,
+                "EstimatedRows": 1.0,
+                "DbHits": 2,
+                "Rows": 1,
+                "PageCacheHits": 0
+              },
+              "pageCacheMisses": 0,
+              "dbHits": 2,
+              "identifiers": [
+                "t"
+              ],
+              "operatorType": "NodeUniqueIndexSeek@neo4j",
+              "rows": 1,
+              "pageCacheHitRatio": 0.0,
+              "pageCacheHits": 0
+            }
+          ],
+          "dbHits": 2,
+          "identifiers": [
+            "t"
+          ],
+          "operatorType": "CacheProperties@neo4j",
+          "rows": 1,
+          "pageCacheHitRatio": 0.0,
+          "pageCacheHits": 0
+        }
+      ],
+      "dbHits": 0,
+      "identifiers": [
+        "t",
+        "`t.tx_id`",
+        "`t.classification`",
+        "`t.time_step`"
+      ],
+      "operatorType": "Projection@neo4j",
+      "rows": 1,
+      "pageCacheHitRatio": 0.0,
+      "pageCacheHits": 0
+    }
+  ],
+  "dbHits": 0,
+  "identifiers": [
+    "t",
+    "`t.tx_id`",
+    "`t.classification`",
+    "`t.time_step`"
+  ],
+  "operatorType": "ProduceResults@neo4j",
+  "rows": 1,
+  "pageCacheHitRatio": 0.0,
+  "pageCacheHits": 0
+}
