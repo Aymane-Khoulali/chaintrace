@@ -1,4 +1,500 @@
 \chapter{Distribution and Consistency}
+\label{chap:distribution}
 
-% TODO: Integrate reviewed project evidence and
-% the responsible team member's final contribution.
+\section{Introduction}
+
+Although ChainTrace is implemented as a local
+investigation prototype, larger transaction-network
+systems may require additional computational capacity,
+data availability, and fault tolerance.
+
+These requirements motivate the study of distributed
+database architectures.
+
+Distribution, replication, consistency, and recovery
+introduce trade-offs that must be considered before
+moving beyond a single database server.
+
+This chapter evaluates those trade-offs in relation
+to ChainTrace's actual architecture.
+
+The discussion is architectural rather than an
+experimental evaluation of a distributed deployment.
+
+\section{Current ChainTrace Deployment}
+
+The implemented ChainTrace environment uses Docker
+Compose to operate two independent database services:
+
+\begin{itemize}
+    \item Neo4j Community Edition, serving as the
+    primary graph investigation database.
+
+    \item PostgreSQL 16, serving as the relational
+    comparison and benchmarking database.
+\end{itemize}
+
+The databases contain equivalent representations of
+the validated Elliptic development subset.
+
+However, they are not replicas of each other.
+
+The equivalence was established by importing the
+same validated source records into each system
+and independently comparing their contents.
+
+There is no automatic synchronization mechanism
+between Neo4j and PostgreSQL.
+
+Neither database is deployed as a distributed
+cluster in the current implementation.
+
+Docker volumes provide persistent local storage,
+but do not provide database replication or
+automatic protection against host failure.
+
+\section{Data Distribution}
+
+Data distribution involves placing information
+or computational workloads across multiple
+machines or independently operating nodes.
+
+A distributed architecture may improve
+capacity or service resilience, but it also
+introduces communication and coordination costs.
+
+For a future ChainTrace deployment, potential
+distribution targets include:
+
+\begin{itemize}
+    \item Data ingestion and preprocessing.
+    \item Transaction investigation queries.
+    \item Graph analytical computations.
+    \item Database storage and query processing.
+    \item Monitoring and backup services.
+\end{itemize}
+
+Separating these components would require
+additional operational controls and explicit
+failure-handling strategies.
+
+Distribution should therefore be justified
+through measured workload and availability
+requirements.
+
+\section{Replication}
+
+Replication maintains multiple copies of
+data across database nodes or systems.
+
+Its potential objectives include:
+
+\begin{itemize}
+    \item Improving service availability.
+    \item Supporting disaster recovery.
+    \item Distributing appropriate read workloads.
+    \item Reducing the impact of selected
+    infrastructure failures.
+\end{itemize}
+
+However, replication introduces several
+technical challenges.
+
+\subsection{Replication Lag}
+
+When replicas receive updates asynchronously,
+they may temporarily contain older data
+than the authoritative database.
+
+A read from such a replica can return
+stale transaction information.
+
+For an investigation platform, stale
+classification updates could be especially
+problematic if they are presented as current.
+
+\subsection{Coordination and Recovery}
+
+Replicated systems must detect failures,
+determine which nodes may accept writes,
+and recover consistently after interruptions.
+
+The precise behavior depends on the
+database technology and deployment configuration.
+
+ChainTrace has not implemented or validated
+database replication.
+
+Any future clustering solution must use
+a database edition or managed service
+that supports the required capabilities.
+
+\subsection{Replication Versus Backup}
+
+Replication and backup serve different purposes.
+
+Replication maintains additional operational
+copies of data.
+
+Backups preserve recoverable data states
+for restoration after failures or
+accidental modifications.
+
+A replica can reproduce an erroneous
+deletion or update.
+
+Therefore, replication does not eliminate
+the need for independently managed backups.
+
+\section{Consistency Requirements}
+
+Consistency concerns the behavior observed
+when data is read or modified.
+
+For ChainTrace, relevant data-integrity
+requirements include:
+
+\begin{itemize}
+    \item Unique transaction identifiers.
+    \item Valid directed relationship endpoints.
+    \item Correct classification normalization.
+    \item Preserved numerical feature ordering.
+    \item Reproducible dataset transformations.
+\end{itemize}
+
+These properties are validated through
+the preprocessing and ingestion pipelines.
+
+The implemented Neo4j uniqueness constraint
+prevents duplicate values of the transaction
+identifier property.
+
+Additional validity checks remain the
+responsibility of the application pipeline.
+
+\subsection{Transactional Batch Ingestion}
+
+ChainTrace ingests data using parameterized
+database transactions.
+
+Individual committed batches benefit from
+transactional execution.
+
+However, the full multi-batch ingestion
+is not a single all-or-nothing transaction.
+
+An interruption may therefore leave
+earlier committed batches in the database.
+
+The ingestion workflow verifies data
+integrity and final record counts rather
+than assuming that every failure
+automatically reverses the entire import.
+
+\subsection{Cross-Database Consistency}
+
+Neo4j and PostgreSQL do not participate
+in a shared distributed commit protocol.
+
+They are loaded independently using
+the same validated dataset.
+
+Their equivalence is checked afterward.
+
+The independent validation confirmed
+matching transaction and directed-edge
+sets, alongside matching sampled features.
+
+These checks establish equivalence
+at the time of validation.
+
+They do not guarantee automatic
+equivalence after arbitrary future writes.
+
+A continuously updated investigation
+platform would require an explicit
+synchronization architecture.
+
+\section{CAP Theorem}
+
+The CAP theorem concerns consistency,
+availability, and partition tolerance
+in distributed data systems.
+
+These concepts must be distinguished
+from ordinary relational integrity
+constraints.
+
+\subsection{Consistency}
+
+Within the CAP model, consistency
+means that distributed operations
+behave consistently with a single
+up-to-date copy of the data.
+
+This notion differs from enforcing
+valid property values or referential
+integrity within a database.
+
+\subsection{Availability}
+
+CAP availability means that every
+request received by a non-failing node
+eventually obtains a response.
+
+The response need not always reflect
+the latest globally committed state.
+
+\subsection{Partition Tolerance}
+
+A network partition occurs when
+some distributed nodes cannot
+communicate reliably with others.
+
+Partition tolerance concerns continued
+system behavior despite such failures.
+
+\subsection{The Consistency--Availability Trade-off}
+
+When communication between distributed
+nodes is partitioned, a system cannot
+simultaneously guarantee both full
+CAP consistency and full CAP availability.
+
+A consistency-prioritizing design may
+reject or delay operations that
+cannot be safely coordinated.
+
+An availability-prioritizing design
+may respond despite uncertainty
+about the latest global state.
+
+CAP does not mean that databases
+permanently select exactly two
+of three independent properties.
+
+The relevant trade-off arises
+during network partitions.
+
+\section{CAP Implications for ChainTrace}
+
+The current ChainTrace environment
+does not implement distributed
+database replicas.
+
+Consequently, assigning it a
+demonstrated distributed CP or AP
+classification would be misleading.
+
+For a hypothetical distributed
+investigation platform, different
+operations may have different
+consistency requirements.
+
+Table~\ref{tab:cap-tradeoffs}
+summarizes potential design priorities.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Possible priorities for future ChainTrace operations}
+\label{tab:cap-tradeoffs}
+\begin{tabular}{p{4cm}p{8cm}}
+\toprule
+Operation & Architectural consideration \\
+\midrule
+Transaction updates &
+Prioritize validated and consistent writes. \\
+Classification corrections &
+Avoid presenting stale information as authoritative. \\
+Historical graph analytics &
+Use stable, explicitly versioned dataset snapshots. \\
+Exploratory read-only results &
+Potentially tolerate documented staleness. \\
+Dataset publication &
+Validate a complete version before making it available. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These priorities describe future design
+choices, not capabilities demonstrated
+by the current deployment.
+
+\section{Graph Partitioning Challenges}
+
+Partitioning divides a dataset across
+different storage or computational locations.
+
+For a graph database, partitioning is
+challenging because connected vertices
+may belong to different partitions.
+
+A traversal crossing partition boundaries
+can introduce network communication
+and additional coordination.
+
+Poor partitioning may increase the cost
+of multi-hop investigations.
+
+Potential graph-partitioning objectives
+include:
+
+\begin{itemize}
+    \item Reducing cross-partition relationships.
+    \item Preserving frequently queried neighborhoods.
+    \item Balancing computational workload.
+    \item Avoiding excessive data movement.
+    \item Supporting efficient graph updates.
+\end{itemize}
+
+The Elliptic time-step attribute could
+be investigated as a partitioning dimension.
+
+However, transactions connected by
+directed relationships may not be
+contained within a single temporal group.
+
+Therefore, temporal partitioning does
+not automatically guarantee efficient
+relationship traversal.
+
+ChainTrace has not implemented or
+benchmarked distributed graph partitioning.
+
+\section{Fault Tolerance and Recovery}
+
+The current Docker configuration
+uses persistent database volumes.
+
+This supports persistence across
+ordinary container recreation,
+but does not guarantee recovery
+from every storage or host failure.
+
+A production-oriented deployment
+would require:
+
+\begin{itemize}
+    \item Scheduled database backups.
+    \item Verified restoration procedures.
+    \item Monitoring and alerting.
+    \item Failure detection.
+    \item Secure credential management.
+    \item Recovery objectives.
+    \item Tested maintenance procedures.
+\end{itemize}
+
+Two relevant operational metrics are
+the Recovery Point Objective (RPO)
+and Recovery Time Objective (RTO).
+
+RPO describes the acceptable amount
+of data loss expressed as a time interval.
+
+RTO describes the target duration
+for restoring service after disruption.
+
+Neither metric has been formally
+measured for the ChainTrace prototype.
+
+\section{Scalability Considerations}
+
+Several strategies could support
+larger future workloads.
+
+\subsection{Vertical Scaling}
+
+Increasing CPU, memory, or storage
+capacity can improve the resources
+available to one database instance.
+
+However, this does not eliminate
+single-server limitations.
+
+\subsection{Read Scaling}
+
+Read replicas or caches may support
+additional query traffic where
+the selected database architecture
+permits their use.
+
+The application must explicitly
+handle their consistency semantics.
+
+\subsection{Workload Separation}
+
+Long-running graph algorithms
+may compete with interactive
+traversal queries for resources.
+
+Separating analytical workloads
+from interactive query serving
+could reduce contention.
+
+Such separation would require
+an appropriate supported architecture.
+
+\subsection{Dataset Scope}
+
+ChainTrace currently uses a validated
+temporal development subset.
+
+This improves practical reproducibility,
+but limits the generality of observed
+performance and graph characteristics.
+
+Scaling conclusions cannot be derived
+solely from subset experiments.
+
+\section{Recommended Evolution Strategy}
+
+A future distributed ChainTrace platform
+should evolve incrementally.
+
+A reasonable process would be:
+
+\begin{enumerate}
+    \item Characterize real investigation workloads.
+    \item Establish consistency and availability needs.
+    \item Define backup and recovery requirements.
+    \item Select compatible database editions.
+    \item Establish authoritative update ownership.
+    \item Introduce replication where justified.
+    \item Test network failures and recovery.
+    \item Reevaluate performance using the
+    intended deployment and dataset.
+\end{enumerate}
+
+Each step should be validated before
+claiming production readiness.
+
+\section{Chapter Summary}
+
+The current ChainTrace implementation
+is a standalone graph investigation
+prototype with a separate relational
+comparison database.
+
+It provides reproducible ingestion,
+validated graph storage, and
+independently checked SQL/Cypher
+equivalence.
+
+Distribution, clustering, replication,
+and distributed recovery are not
+implemented capabilities.
+
+Nevertheless, their trade-offs are
+important when considering future
+transaction-investigation systems.
+
+In particular, CAP reasoning highlights
+the potential conflict between
+consistency and availability during
+network partitions.
+
+Any future deployment must select
+appropriate guarantees based on its
+investigation workload, data-integrity
+requirements, and operational objectives.
