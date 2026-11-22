@@ -1,0 +1,418 @@
+\chapter{Technical Background}
+\label{chap:background}
+
+\section{Bitcoin and Transaction Traceability}
+
+Bitcoin is a peer-to-peer electronic cash system
+introduced by Nakamoto in 2008 \citep{nakamoto2008bitcoin}.
+
+Its blockchain provides a publicly verifiable record
+of confirmed transactions.
+
+Bitcoin uses an Unspent Transaction Output (UTXO)
+model rather than maintaining conventional account
+balances.
+
+A transaction typically consumes previously created
+outputs and creates new outputs that may subsequently
+be spent.
+
+Each input identifies a particular previous output,
+establishing traceable relationships between
+transactions \citep{bitcointransactions}.
+
+However, observing a transaction relationship does
+not automatically reveal the identities of its
+participants or the economic purpose of the transfer.
+
+This distinction is particularly important in
+financial investigations.
+
+\section{Transaction Graphs}
+
+A graph can be represented mathematically as
+
+\begin{equation}
+    G = (V,E),
+\end{equation}
+
+where $V$ is a set of vertices and $E$ is a set
+of relationships between those vertices.
+
+For a directed transaction graph,
+
+\begin{equation}
+    E \subseteq V \times V.
+\end{equation}
+
+An ordered pair $(u,v)$ represents a directed
+relationship from transaction $u$ to transaction $v$.
+
+In ChainTrace, the node set represents transactions,
+while the edge set represents the directed
+relationships supplied by the Elliptic dataset.
+
+This representation enables investigations involving
+immediate neighbors, multi-hop connectivity,
+and structural characteristics of the network.
+
+\subsection{The Elliptic Dataset}
+
+Weber and colleagues introduced the Elliptic dataset
+for research into anti-money-laundering methods
+using Bitcoin transaction graphs
+\citep{weber2019elliptic}.
+
+The original research describes more than
+200,000 transaction nodes and approximately
+234,000 directed relationships.
+
+It also describes 166 node-level attributes,
+including a temporal step and 165 numerical
+features.
+
+ChainTrace stores the 165 numerical features
+as an ordered array and the temporal step
+as a separate node property.
+
+The dataset distinguishes licit, illicit,
+and unknown transaction labels.
+
+Unknown transactions must not automatically
+be treated as legitimate or criminal.
+
+Furthermore, the Elliptic graph is an
+anonymized research representation.
+
+It should not be treated as a complete
+wallet ownership graph or as sufficient
+evidence to identify real-world individuals.
+
+\section{Property Graphs and Neo4j}
+
+A property graph represents entities as nodes,
+connections as relationships, and associated
+information as properties.
+
+Nodes may have labels, while relationships
+have types and directions.
+
+Neo4j implements this model and provides
+Cypher for declarative graph queries
+\citep{neo4jcypher}.
+
+For ChainTrace, the primary graph pattern is
+
+\begin{verbatim}
+(:Transaction)-[:FLOW_TO]->(:Transaction)
+\end{verbatim}
+
+Each transaction node stores its identifier,
+classification, temporal step, and numerical
+feature array.
+
+\subsection{Cypher Pattern Matching}
+
+Cypher allows queries to describe graph structures
+using node and relationship patterns.
+
+A one-hop downstream relationship can be
+expressed as
+
+\begin{verbatim}
+MATCH (source:Transaction)-[:FLOW_TO]->
+      (target:Transaction)
+RETURN source.tx_id, target.tx_id;
+\end{verbatim}
+
+Directed relationships make it possible to
+distinguish incoming and outgoing connectivity.
+
+Variable-length path matching supports
+multi-hop investigations.
+
+However, path semantics, traversal bounds,
+relationship uniqueness, and result limits
+must be specified carefully.
+
+Enumerating all possible paths can be much
+more expensive than identifying distinct
+reachable transactions.
+
+This distinction is particularly important
+when comparing Cypher results against SQL.
+
+\section{Relational Databases and Recursive SQL}
+
+Relational databases organize information into
+tables with defined columns and relationships
+between records.
+
+A relational representation of ChainTrace
+can separate transaction attributes from
+directed relationship records.
+
+For example, a relationship table may contain
+source and target transaction identifiers.
+
+Single-hop investigations can be expressed
+using conventional SQL joins.
+
+Multi-hop investigations can require
+recursive Common Table Expressions (CTEs).
+
+PostgreSQL supports recursive queries using
+the \texttt{WITH RECURSIVE} construct
+\citep{postgresrecursive}.
+
+A recursive query typically consists of
+an initial non-recursive term and a recursive
+term that builds on previously produced rows.
+
+Such queries can be used for hierarchical
+exploration or bounded graph traversal.
+
+\subsection{Graph and Relational Query Semantics}
+
+Cypher and SQL offer different ways to express
+connectivity, but equivalent-looking queries
+do not necessarily produce equivalent results.
+
+For a fair comparison, queries must agree on:
+
+\begin{itemize}
+    \item Starting transaction identifiers.
+    \item Relationship direction.
+    \item Traversal depth.
+    \item Whether paths or distinct nodes are returned.
+    \item Whether repeated nodes or relationships
+    are permitted.
+    \item Filtering, ordering, and result limits.
+\end{itemize}
+
+Therefore, query-result equivalence must be
+verified before comparing execution latency.
+
+ChainTrace implements this principle in its
+SQL/Cypher comparison methodology.
+
+\section{Structural Graph Analysis}
+
+Graph structure can reveal properties that
+are not immediately visible from isolated
+transaction records.
+
+These properties can support investigative
+prioritization without independently
+establishing illicit conduct.
+
+\subsection{In-Degree and Out-Degree}
+
+For a directed graph, the in-degree of node $v$ is
+
+\begin{equation}
+    d^{-}(v) =
+    |\{u \in V : (u,v) \in E\}|.
+\end{equation}
+
+Its out-degree is
+
+\begin{equation}
+    d^{+}(v) =
+    |\{u \in V : (v,u) \in E\}|.
+\end{equation}
+
+In-degree measures incoming connectivity,
+while out-degree measures outgoing connectivity.
+
+High in-degree may indicate convergence
+of many transaction relationships.
+
+High out-degree may indicate branching
+toward multiple downstream transactions.
+
+Neither property alone establishes
+suspicious or criminal behavior.
+
+\subsection{Degree Centrality}
+
+Degree centrality measures connectivity
+through incident relationships.
+
+For ChainTrace, incoming, outgoing,
+and total degree are examined separately.
+
+These measures help identify transactions
+that occupy highly connected positions
+within the observed graph.
+
+Their interpretation depends on dataset
+coverage and relationship semantics.
+
+\subsection{Betweenness Centrality}
+
+Betweenness centrality measures how frequently
+a vertex lies on shortest paths between
+other vertices.
+
+A standard formulation is
+
+\begin{equation}
+    C_B(v) =
+    \sum_{\substack{s \neq v \neq t\\s \neq t}}
+    \frac{\sigma_{st}(v)}{\sigma_{st}},
+\end{equation}
+
+where $\sigma_{st}$ is the number of shortest
+paths from $s$ to $t$, and $\sigma_{st}(v)$
+counts those paths that pass through $v$.
+
+Brandes developed an influential efficient
+algorithm for computing betweenness
+centrality \citep{brandes2001betweenness}.
+
+Exact betweenness can be computationally
+expensive for large graphs.
+
+ChainTrace therefore uses sampled
+betweenness centrality in its validated
+graph analytics.
+
+The resulting scores are approximations,
+not exact all-source values.
+
+\section{Community Detection}
+
+Community detection attempts to identify
+groups of nodes with relatively strong
+internal connectivity.
+
+A detected community is a mathematical
+partition or grouping of the graph,
+not necessarily a real-world organization.
+
+\subsection{Louvain Algorithm}
+
+The Louvain method is a widely used
+community detection approach based on
+modularity optimization
+\citep{blondel2008louvain}.
+
+Its iterative process combines local
+community improvements with aggregation
+into coarser graph representations.
+
+The method can reveal network organization,
+but its results depend on algorithm settings
+and the graph being analyzed.
+
+\subsection{Leiden Algorithm}
+
+The Leiden algorithm was developed to
+address limitations of Louvain, including
+the possibility of poorly connected
+communities \citep{traag2019leiden}.
+
+Its approach includes refinement steps
+intended to improve community connectivity.
+
+ChainTrace evaluates both Leiden and
+Louvain on the validated development graph.
+
+The algorithms can return different
+numbers of communities and different
+membership assignments.
+
+Community identifiers are arbitrary
+labels and must not be compared directly
+between algorithm outputs.
+
+\subsection{Comparing Community Partitions}
+
+The Adjusted Rand Index (ARI) compares
+two partitions while accounting for
+agreement expected by chance.
+
+Unlike direct community-ID comparison,
+ARI is invariant to the numerical labels
+assigned to communities.
+
+An ARI of 1 indicates identical partitions,
+while values around 0 indicate chance-level
+agreement under the index's adjustment.
+
+Negative ARI values are also possible.
+
+ChainTrace uses this measure to compare
+its Leiden and Louvain community
+assignments.
+
+The empirical results are presented in
+Chapter~6.
+
+\section{Performance Evaluation Principles}
+
+Database performance depends on the
+specific operation, data characteristics,
+indexes, execution plans, and hardware.
+
+A fair comparison should control or
+document these experimental conditions.
+
+\subsection{Execution Plans}
+
+Execution plans describe how a database
+intends to execute a query.
+
+Neo4j supports plan inspection through
+Cypher's \texttt{EXPLAIN} and
+\texttt{PROFILE} facilities.
+
+PostgreSQL provides corresponding
+query-planning and execution analysis
+tools.
+
+Such plans help identify indexed lookups,
+joins, expansions, and expensive
+intermediate operations.
+
+\subsection{Repeatable Measurements}
+
+Single execution times can be misleading
+because of caching, warm-up effects,
+system load, and measurement noise.
+
+A controlled experiment should document
+its parameters, repeat queries, and
+compare appropriate summary statistics.
+
+Correctness must be established independently
+of speed.
+
+ChainTrace therefore checks the
+equivalence of selected query results
+before interpreting benchmark timings.
+
+\section{Summary}
+
+This chapter introduced the foundations
+required to understand ChainTrace.
+
+Bitcoin's transaction structure motivates
+relationship-oriented investigation,
+while the Elliptic dataset provides an
+anonymized empirical graph.
+
+Neo4j and Cypher support direct graph
+pattern matching, while PostgreSQL
+provides a relational implementation
+for equivalent investigations.
+
+Structural analysis, centrality,
+and community detection offer
+additional perspectives on the
+transaction network.
+
+The next chapter presents the
+implemented ChainTrace architecture,
+requirements, and design decisions.

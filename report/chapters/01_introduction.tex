@@ -1,0 +1,232 @@
+\chapter{Introduction}
+\label{chap:introduction}
+
+\section{Context and Motivation}
+
+Blockchain technologies provide a publicly observable
+record of transactions, creating opportunities for
+transaction-network analysis and financial investigation.
+However, the availability of transaction relationships
+does not automatically make complex fund-flow patterns
+easy to investigate.
+
+In particular, examining interactions across multiple
+transactions may require traversing several successive
+relationships, identifying highly connected nodes, and
+analyzing the broader structure of a transaction network.
+
+These operations motivate the use of graph-based data
+models, in which entities are represented as nodes and
+their relationships as directed edges.
+
+ChainTrace investigates this approach using the
+Elliptic Bitcoin Transaction Dataset and the Neo4j
+graph database.
+
+The project combines transaction-level exploration,
+structural graph analysis, and graph algorithms with
+a PostgreSQL-based relational comparison.
+
+\section{Problem Statement}
+
+A financial investigation analyst may need to answer
+questions such as:
+
+\begin{itemize}
+    \item Which transactions are directly connected to
+    a particular transaction?
+
+    \item What transactions can be reached by following
+    incoming or outgoing relationships for several hops?
+
+    \item Which transactions receive unusually many
+    incoming connections or produce many outgoing
+    connections?
+
+    \item Which transaction groups or structurally
+    important nodes can be identified through graph
+    algorithms?
+
+    \item How do equivalent graph and relational
+    queries differ in execution behavior?
+\end{itemize}
+
+Answering these questions requires a data representation
+that preserves transaction identity, relationship
+direction, temporal information, and the distinction
+between known and unknown classifications.
+
+It also requires reproducible ingestion procedures and
+careful interpretation of graph-derived indicators.
+
+A transaction with high connectivity or centrality
+must not automatically be interpreted as illicit.
+
+\section{Project Objectives}
+
+The primary objective of ChainTrace is to design,
+implement, and evaluate a graph-based prototype for
+exploring Bitcoin transaction relationships.
+
+The project pursues the following specific objectives:
+
+\begin{enumerate}
+    \item Construct a validated transaction-centric
+    property graph from the Elliptic dataset.
+
+    \item Preserve transaction identifiers,
+    classifications, temporal periods, anonymized
+    features, and directed relationships.
+
+    \item Implement transaction lookup and bounded
+    upstream and downstream tracing using Cypher.
+
+    \item Investigate structural network patterns,
+    including fan-in, fan-out, and transaction chains.
+
+    \item Apply graph analytical methods such as
+    degree centrality, sampled betweenness centrality,
+    and community detection.
+
+    \item Implement a PostgreSQL relational
+    representation for equivalent SQL investigations.
+
+    \item Evaluate query correctness, execution plans,
+    indexing strategies, and measured performance.
+
+    \item Discuss the implications of distribution,
+    replication, consistency, and fault tolerance
+    for a possible future deployment.
+\end{enumerate}
+
+\section{Research Questions}
+
+The study is organized around four research questions.
+
+\begin{description}
+    \item[RQ1.]
+    How can Bitcoin transaction relationships be
+    represented and validated using a property
+    graph model?
+
+    \item[RQ2.]
+    Which transaction structures and network
+    characteristics can be investigated using
+    Cypher and graph analytical algorithms?
+
+    \item[RQ3.]
+    How do Neo4j and PostgreSQL compare when
+    executing selected semantically equivalent
+    investigation queries?
+
+    \item[RQ4.]
+    What architectural and operational limitations
+    must be considered when extending the prototype
+    toward larger or distributed environments?
+\end{description}
+
+The aim is not to prove that one database model
+is universally superior.
+
+Instead, ChainTrace evaluates the suitability
+of each approach for defined operations under
+documented experimental conditions.
+
+\section{Project Scope}
+
+The project uses the Elliptic Bitcoin Transaction
+Dataset as its empirical foundation.
+
+The validated source dataset contains 203,769
+transactions and 234,355 directed relationships.
+
+For the implemented development and evaluation
+environment, ChainTrace selects time steps
+1 through 10, containing 58,097 transactions
+and 71,732 directed relationships.
+
+This temporal subset supports reproducible
+experiments within student-hardware constraints.
+
+However, its classification distribution differs
+from that of the complete dataset. Consequently,
+results must not be generalized uncritically
+to the full dataset.
+
+The implemented system includes:
+
+\begin{itemize}
+    \item A validated Python preprocessing pipeline.
+    \item A Neo4j transaction graph.
+    \item Directed Cypher investigation queries.
+    \item Graph centrality and community analyses.
+    \item A PostgreSQL comparison database.
+    \item SQL/Cypher equivalence and performance tests.
+    \item Reproducibility documentation and evidence.
+\end{itemize}
+
+The scope excludes:
+
+\begin{itemize}
+    \item Real-time blockchain monitoring.
+    \item Identification of real-world wallet owners.
+    \item Automated criminal-activity determination.
+    \item A production distributed database cluster.
+    \item A validated interactive investigation dashboard.
+\end{itemize}
+
+Graph-derived indicators are therefore treated
+as investigative signals rather than definitive
+evidence of misconduct.
+
+\section{Methodological Overview}
+
+ChainTrace follows a validation-oriented workflow.
+
+First, the raw dataset is explored, normalized,
+and checked for structural integrity.
+
+Second, transaction and relationship records
+are imported into Neo4j using a documented
+property-graph schema.
+
+Third, Cypher queries and graph algorithms are
+used to investigate connectivity, paths,
+centrality, and communities.
+
+Fourth, equivalent transaction and relationship
+data are imported into PostgreSQL to support
+controlled relational comparisons.
+
+Finally, query results and selected performance
+measurements are evaluated, with attention to
+reproducibility and methodological limitations.
+
+The independent local validation confirmed
+matching transaction and directed-relationship
+sets between Neo4j and PostgreSQL, alongside
+matching sampled feature vectors.
+
+A separate real-database smoke test verified
+33 SQL/Cypher comparison cells without
+detected result mismatches.
+
+These checks complement the project's historical
+benchmark evidence; they do not constitute a
+complete independent rerun of every experiment.
+
+\section{Report Organization}
+
+Chapter~\ref{chap:introduction} introduces the project.
+
+The next chapters present the technical background,
+system requirements and architecture, dataset
+preprocessing, Neo4j graph ingestion, and
+graph investigations.
+
+The report then discusses the PostgreSQL comparison,
+benchmark methodology and results, and
+distributed-systems design considerations.
+
+The final chapter synthesizes the findings,
+limitations, and possible future improvements.
