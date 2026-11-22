@@ -1,4 +1,508 @@
 \chapter{Requirements and System Architecture}
+\label{chap:architecture}
 
-% TODO: Integrate reviewed project evidence and
-% the responsible team member's final contribution.
+\section{System Requirements}
+
+ChainTrace is designed as an investigation-oriented
+academic prototype for analyzing directed Bitcoin
+transaction relationships.
+
+The requirements were derived from the need to
+reconstruct transaction connectivity, examine network
+structure, and compare graph-based queries with
+relational alternatives.
+
+\subsection{Functional Requirements}
+
+The principal functional requirements are summarized
+in Table~\ref{tab:functional-requirements}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Principal functional requirements}
+\label{tab:functional-requirements}
+\begin{tabular}{p{1.5cm}p{10.5cm}}
+\toprule
+ID & Requirement \\
+\midrule
+FR-01--03 & Store transactions, directed relationships,
+identifiers, classifications, and temporal information. \\
+FR-04--06 & Support identifier lookup and bounded incoming,
+outgoing, and multi-hop tracing. \\
+FR-07 & Identify fan-in, fan-out, and transaction-chain
+structures. \\
+FR-08--09 & Perform centrality analysis and community
+detection. \\
+FR-10 & Inspect query execution plans. \\
+FR-11 & Compare selected Cypher operations with
+equivalent SQL queries. \\
+FR-12 & Support reproducible data ingestion and
+validation. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Non-Functional Requirements}
+
+ChainTrace also addresses several non-functional
+requirements.
+
+\begin{description}
+\item[Reproducibility.]
+Source preprocessing, ingestion, and experimental
+procedures should be documented and repeatable.
+
+\item[Data integrity.]
+Transactions and their relationships must retain
+valid identifiers and consistent direction.
+
+\item[Performance.]
+Representative operations must be measured under
+documented experimental conditions.
+
+\item[Resource awareness.]
+The implementation should be practical on
+student hardware, using a justified dataset
+subset when necessary.
+
+\item[Maintainability.]
+The system should employ modular Python,
+automated testing, version control, and
+clear technical documentation.
+
+\item[Interpretability.]
+Graph-derived structural indicators should not
+be represented as definitive evidence of crime.
+\end{description}
+
+The project additionally requires a discussion
+of distribution, consistency, replication,
+and CAP-related architectural trade-offs.
+These topics are examined in Chapter~9.
+
+\section{Architecture Overview}
+
+ChainTrace uses a local, non-clustered
+architecture built around Neo4j and PostgreSQL.
+
+Neo4j is the primary database for transaction
+investigation and graph algorithms.
+
+PostgreSQL provides a relational representation
+of the same validated development dataset for
+correctness and performance comparisons.
+
+Python coordinates the preprocessing,
+validation, and ingestion workflows.
+
+The databases are independent implementations,
+not replicas of one another.
+
+\subsection{Architecture Diagram}
+
+Figure~\ref{fig:system-architecture} illustrates
+the implemented data and query workflow.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.95\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=13mm,
+  box/.style={
+    draw,
+    rounded corners,
+    align=center,
+    minimum width=40mm,
+    minimum height=12mm,
+    inner sep=5pt
+  },
+  arrow/.style={-Latex,thick}
+]
+
+\node[box] (data) {Elliptic Dataset\\CSV source files};
+
+\node[box,below=of data] (pipeline)
+  {Python preprocessing\\and validation};
+
+\node[box,below left=20mm and 24mm of pipeline]
+  (neo4j) {Neo4j\\Transaction graph};
+
+\node[box,below right=20mm and 24mm of pipeline]
+  (postgres) {PostgreSQL\\Relational baseline};
+
+\node[box,below=of neo4j] (cypher)
+  {Cypher investigations\\and GDS analytics};
+
+\node[box,below=of postgres] (sql)
+  {SQL queries\\and execution plans};
+
+\node[box,below=33mm of pipeline] (comparison)
+  {Equivalence validation\\and benchmark evaluation};
+
+\draw[arrow] (data) -- (pipeline);
+\draw[arrow] (pipeline) -- (neo4j);
+\draw[arrow] (pipeline) -- (postgres);
+\draw[arrow] (neo4j) -- (cypher);
+\draw[arrow] (postgres) -- (sql);
+\draw[arrow] (cypher) -- (comparison);
+\draw[arrow] (sql) -- (comparison);
+
+\end{tikzpicture}%
+}
+\caption{Logical architecture of ChainTrace.
+The two databases receive records derived from
+the same validated source dataset.}
+\label{fig:system-architecture}
+\end{figure}
+
+The figure describes the logical data flow,
+not a distributed database cluster.
+
+\section{Dataset Representation}
+
+The implementation uses the Elliptic Bitcoin
+Transaction Dataset.
+
+The validated complete source contains
+203,769 transactions and 234,355 directed
+relationships.
+
+The implementation and experiments primarily
+use time steps 1--10.
+
+This subset contains:
+
+\begin{itemize}
+\item 58,097 transactions;
+\item 71,732 directed relationships;
+\item 524 illicit transactions;
+\item 11,944 licit transactions;
+\item 45,629 unknown transactions.
+\end{itemize}
+
+The temporal subset was selected to permit
+reproducible processing within available
+hardware resources.
+
+Its label distribution differs from the
+complete dataset and is not assumed to
+represent the full population.
+
+\section{Transaction-Centric Graph Model}
+
+The implemented graph consists of
+\texttt{Transaction} nodes connected by
+directed \texttt{FLOW\_TO} relationships.
+
+\subsection{Transaction Properties}
+
+Each transaction node contains the following
+properties:
+
+\begin{table}[htbp]
+\centering
+\caption{Neo4j transaction-node properties}
+\label{tab:transaction-properties}
+\begin{tabular}{lll}
+\toprule
+Property & Representation & Purpose \\
+\midrule
+\texttt{tx\_id} & Integer & Unique identifier \\
+\texttt{classification} & String & Transaction label \\
+\texttt{time\_step} & Integer & Dataset period \\
+\texttt{features} & Numeric array & 165 features \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The source classification mapping is:
+
+\begin{itemize}
+\item Source value 1 becomes \texttt{illicit}.
+\item Source value 2 becomes \texttt{licit}.
+\item Source value \texttt{unknown} remains
+\texttt{unknown}.
+\end{itemize}
+
+The 165 anonymized features are stored
+in their source order.
+
+Array position zero corresponds to the
+first numerical feature.
+
+These features should not be interpreted
+as known transferred amounts or wallet
+ownership information.
+
+The time-step property represents an
+ordered period rather than an exact timestamp.
+
+\subsection{Relationship Direction}
+
+A directed relationship has the form:
+
+\begin{verbatim}
+(:Transaction)-[:FLOW_TO]->(:Transaction)
+\end{verbatim}
+
+The relationship direction follows the
+source edge-list ordering.
+
+This supports distinct upstream and
+downstream investigations.
+
+The relationship indicates connectivity
+between dataset transactions.
+
+It does not establish the identity of
+their real-world participants.
+
+\section{Constraints and Indexing}
+
+\subsection{Transaction Identity}
+
+The ingestion pipeline creates the
+Neo4j uniqueness constraint:
+
+\begin{verbatim}
+CREATE CONSTRAINT transaction_id_unique
+IF NOT EXISTS
+FOR (t:Transaction)
+REQUIRE t.tx_id IS UNIQUE;
+\end{verbatim}
+
+This constraint was verified in the
+active Neo4j database.
+
+Neo4j provides a supporting range index
+for the transaction identifier.
+
+The index was confirmed to be online.
+
+The uniqueness constraint does not
+independently guarantee the presence
+of the property on every possible node.
+
+Source identifier completeness is
+also enforced by the Python validation
+pipeline.
+
+\subsection{Additional Index Candidates}
+
+Separate indexes on classification
+and time step were considered.
+
+They were not installed in the
+verified local graph schema.
+
+The project therefore distinguishes
+these candidate optimizations from
+the implemented transaction-ID index.
+
+Indexes may improve selective property
+lookups but do not automatically accelerate
+every relationship traversal.
+
+Any additional index should be justified
+by measured workload behavior.
+
+\section{Implementation Components}
+
+The project is divided into several
+reproducible workstreams.
+
+\subsection{Data Preparation and Validation}
+
+The Python data pipeline is organized under
+\texttt{src/ingestion/}.
+
+It handles source loading, classification
+normalization, temporal subset selection,
+feature validation, and relationship integrity.
+
+\subsection{Neo4j Ingestion}
+
+Transaction nodes are imported before
+directed relationships.
+
+The implementation uses parameterized
+batch operations and \texttt{MERGE}.
+
+Before importing relationships,
+the loader verifies that the necessary
+transaction endpoints exist.
+
+The development-subset runner refuses
+initial ingestion if ChainTrace transaction
+or relationship records are already present.
+
+\subsection{Graph Investigations}
+
+The repository stores Cypher investigations
+under \texttt{queries/cypher/}.
+
+The queries cover bounded transaction
+paths, degree-based patterns,
+centrality, and community detection.
+
+Graph Data Science was used for selected
+validated analytical experiments.
+
+\subsection{Relational Comparison}
+
+The relational comparison implementation
+resides in \texttt{src/sql\_comparison/}.
+
+It includes PostgreSQL ingestion,
+cross-database equivalence checks,
+benchmark orchestration, and
+result-visualization utilities.
+
+Detailed experiments are discussed
+in Chapters~7 and~8.
+
+\section{Deployment Architecture}
+
+The local deployment is defined in
+\texttt{docker-compose.yml}.
+
+The two principal services are:
+
+\begin{itemize}
+\item Neo4j 2026.10.1, with its Browser
+and Bolt ports bound to localhost.
+\item PostgreSQL 16, with a
+configurable localhost port.
+\end{itemize}
+
+Each database uses a persistent Docker
+volume for its stored data.
+
+Credentials are obtained from local
+environment configuration rather than
+committed to source control.
+
+Graph Data Science is declared in the
+Neo4j Docker Compose configuration.
+
+Its presence in the configuration does
+not alone prove plugin availability in
+every currently running container.
+
+The validated analytics evidence records
+separate compatible GDS executions.
+
+The current architecture does not
+implement database replication,
+distributed commits, or graph sharding.
+
+\section{Architectural Decision Rationale}
+
+ChainTrace adopts a transaction-centric
+graph rather than an address-centric model.
+
+The decision follows the structure
+of the available Elliptic source records.
+
+Creating address or wallet-ownership
+nodes without supporting data would
+introduce unsupported assumptions.
+
+A relational-only representation was
+also considered but not selected
+as the primary investigation model.
+
+PostgreSQL is retained as a meaningful
+experimental comparison baseline.
+
+The design does not presume Neo4j
+to be universally faster.
+
+The accepted decision is documented
+in ADR-001.
+
+\section{Validation and Reproducibility}
+
+Independent local validation checked
+the consistency of the Neo4j and
+PostgreSQL development datasets.
+
+The results confirmed:
+
+\begin{itemize}
+\item Identical transaction records
+under the validator.
+\item Identical directed relationship sets.
+\item Matching counts of 58,097
+transactions in both databases.
+\item Matching counts of 71,732
+directed relationships.
+\item Matching numerical features
+for a deterministic sample of 200
+transaction records.
+\end{itemize}
+
+A corrected benchmark smoke test
+also validated 33 SQL/Cypher
+comparison cells.
+
+The smoke test comprised 198
+measured query executions and
+detected no result mismatches.
+
+The complete historical benchmark
+was not independently rerun
+during this local smoke test.
+
+These checks provide empirical
+support for the implemented
+architecture and comparison methodology.
+
+\section{Architectural Limitations}
+
+The principal limitations are:
+
+\begin{itemize}
+\item The analysis primarily covers
+Elliptic time steps 1--10.
+\item Anonymized features restrict
+semantic interpretation.
+\item Transaction connectivity alone
+cannot establish criminal behavior.
+\item Sampled graph algorithms do
+not necessarily reproduce exact
+all-source measurements.
+\item The local Docker deployment
+has no database clustering
+or automatic replication.
+\item Performance measurements
+do not establish production-scale
+behavior.
+\end{itemize}
+
+Future architectural considerations,
+including consistency, replication,
+partition tolerance, and recovery,
+are addressed in Chapter~9.
+
+\section{Chapter Summary}
+
+ChainTrace combines a transaction-centric
+Neo4j property graph with a PostgreSQL
+relational comparison baseline.
+
+The architecture preserves source
+transaction identity, directed
+relationships, and anonymized
+feature information.
+
+Its modular implementation supports
+validated ingestion, controlled graph
+investigations, graph algorithms,
+and reproducible query comparisons.
+
+The following chapters examine
+the dataset, ingestion process,
+analytical results, and measured
+database behavior in greater depth.
