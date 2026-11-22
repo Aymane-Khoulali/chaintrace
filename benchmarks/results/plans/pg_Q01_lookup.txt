@@ -1,0 +1,5 @@
+Index Scan using transactions_pkey on transactions  (cost=0.29..8.31 rows=1 width=17) (actual time=0.066..0.068 rows=1 loops=1)
+  Index Cond: (tx_id = 16809915)
+  Buffers: shared hit=3
+Planning Time: 0.065 ms
+Execution Time: 0.083 ms

@@ -1,0 +1,233 @@
+{
+  "args": {
+    "Order": "`d.tx_id` ASC",
+    "GlobalMemory": 1336,
+    "planner-impl": "IDP",
+    "Memory": 0,
+    "string-representation": "Cypher 25\n\nPlanner COST\n\nRuntime SLOTTED\n\nRuntime version 2026.10.1\n\n+----------------------+----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| Operator             | Id | Details                                                                                   | Estimated Rows | Rows | DB Hits | Memory (Bytes) | Page Cache Hits/Misses | Ordered by    | Indexes Used             |\n+----------------------+----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| +ProduceResults      |  0 | `d.tx_id`                                                                                 |              1 |    0 |       0 |              0 |                    0/0 |               |                          |\n| |                    +----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+               +--------------------------+\n| +Sort                |  1 | `d.tx_id` ASC                                                                             |              1 |    0 |       0 |           1080 |                    0/0 | `d.tx_id` ASC |                          |\n| |                    +----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| +Distinct            |  2 | d.tx_id AS `d.tx_id`                                                                      |              1 |    0 |       0 |            192 |                    0/0 |               |                          |\n| |                    +----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| +Filter              |  3 | NOT d = b AND NOT d = a AND NOT anon_2 = anon_1 AND NOT anon_2 = anon_0 AND d:Transaction |              1 |    0 |       0 |                |                    0/0 |               |                          |\n| |                    +----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| +Expand(All)         |  4 | (c)-[anon_2:FLOW_TO]->(d)                                                                 |              2 |    0 |       0 |                |                    0/0 |               |                          |\n| |                    +----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| +Filter              |  5 | NOT c = a AND NOT anon_1 = anon_0                                                         |              1 |    0 |       0 |                |                    0/0 |               |                          |\n| |                    +----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| +Expand(All)         |  6 | (b)-[anon_1:FLOW_TO]->(c)                                                                 |              2 |    0 |       0 |                |                    0/0 |               |                          |\n| |                    +----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| +Expand(All)         |  7 | (a)-[anon_0:FLOW_TO]->(b)                                                                 |              1 |    0 |       3 |                |                    0/0 |               |                          |\n| |                    +----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n| +NodeUniqueIndexSeek |  8 | UNIQUE a:Transaction(tx_id) WHERE tx_id = $tx_id                                          |              1 |    1 |       2 |                |                    0/0 |               | transaction_id_unique: 1 |\n+----------------------+----+-------------------------------------------------------------------------------------------+----------------+------+---------+----------------+------------------------+---------------+--------------------------+\n\nTotal database accesses: 5, total allocated memory: 1336\n",
+    "runtime": "SLOTTED",
+    "runtime-impl": "SLOTTED",
+    "version": "25",
+    "DbHits": 0,
+    "Details": "`d.tx_id`",
+    "planner-version": "2026.10.1",
+    "runtime-version": "2026.10.1",
+    "Id": 0,
+    "EstimatedRows": 1.2648365762496505,
+    "planner": "COST",
+    "PageCacheMisses": 0,
+    "Rows": 0,
+    "PageCacheHits": 0
+  },
+  "pageCacheMisses": 0,
+  "children": [
+    {
+      "args": {
+        "Order": "`d.tx_id` ASC",
+        "Details": "`d.tx_id` ASC",
+        "Memory": 1080,
+        "Id": 1,
+        "EstimatedRows": 1.2648365762496505,
+        "PageCacheMisses": 0,
+        "DbHits": 0,
+        "Rows": 0,
+        "PageCacheHits": 0
+      },
+      "pageCacheMisses": 0,
+      "children": [
+        {
+          "args": {
+            "Details": "d.tx_id AS `d.tx_id`",
+            "Memory": 192,
+            "Id": 2,
+            "EstimatedRows": 1.2648365762496505,
+            "PageCacheMisses": 0,
+            "DbHits": 0,
+            "Rows": 0,
+            "PageCacheHits": 0
+          },
+          "pageCacheMisses": 0,
+          "children": [
+            {
+              "args": {
+                "Details": "NOT d = b AND NOT d = a AND NOT anon_2 = anon_1 AND NOT anon_2 = anon_0 AND d:Transaction",
+                "Id": 3,
+                "PageCacheMisses": 0,
+                "EstimatedRows": 1.3314069223680531,
+                "DbHits": 0,
+                "Rows": 0,
+                "PageCacheHits": 0
+              },
+              "pageCacheMisses": 0,
+              "children": [
+                {
+                  "args": {
+                    "Details": "(c)-[anon_2:FLOW_TO]->(d)",
+                    "Id": 4,
+                    "PageCacheMisses": 0,
+                    "EstimatedRows": 1.6770862665412738,
+                    "DbHits": 0,
+                    "Rows": 0,
+                    "PageCacheHits": 0
+                  },
+                  "pageCacheMisses": 0,
+                  "children": [
+                    {
+                      "args": {
+                        "Details": "NOT c = a AND NOT anon_1 = anon_0",
+                        "Id": 5,
+                        "PageCacheMisses": 0,
+                        "EstimatedRows": 1.3583014669498743,
+                        "DbHits": 0,
+                        "Rows": 0,
+                        "PageCacheHits": 0
+                      },
+                      "pageCacheMisses": 0,
+                      "children": [
+                        {
+                          "args": {
+                            "Details": "(b)-[anon_1:FLOW_TO]->(c)",
+                            "Id": 6,
+                            "PageCacheMisses": 0,
+                            "EstimatedRows": 1.5244685375419464,
+                            "DbHits": 0,
+                            "Rows": 0,
+                            "PageCacheHits": 0
+                          },
+                          "pageCacheMisses": 0,
+                          "children": [
+                            {
+                              "args": {
+                                "Details": "(a)-[anon_0:FLOW_TO]->(b)",
+                                "Id": 7,
+                                "PageCacheMisses": 0,
+                                "EstimatedRows": 1.234693701912319,
+                                "DbHits": 3,
+                                "Rows": 0,
+                                "PageCacheHits": 0
+                              },
+                              "pageCacheMisses": 0,
+                              "children": [
+                                {
+                                  "args": {
+                                    "Details": "UNIQUE a:Transaction(tx_id) WHERE tx_id = $tx_id",
+                                    "Id": 8,
+                                    "UsedIndexes": "transaction_id_unique: 1",
+                                    "PageCacheMisses": 0,
+                                    "EstimatedRows": 1.0,
+                                    "DbHits": 2,
+                                    "Rows": 1,
+                                    "PageCacheHits": 0
+                                  },
+                                  "pageCacheMisses": 0,
+                                  "dbHits": 2,
+                                  "identifiers": [
+                                    "a"
+                                  ],
+                                  "operatorType": "NodeUniqueIndexSeek@neo4j",
+                                  "rows": 1,
+                                  "pageCacheHitRatio": 0.0,
+                                  "pageCacheHits": 0
+                                }
+                              ],
+                              "dbHits": 3,
+                              "identifiers": [
+                                "a",
+                                "anon_0",
+                                "b"
+                              ],
+                              "operatorType": "Expand(All)@neo4j",
+                              "rows": 0,
+                              "pageCacheHitRatio": 0.0,
+                              "pageCacheHits": 0
+                            }
+                          ],
+                          "dbHits": 0,
+                          "identifiers": [
+                            "a",
+                            "b",
+                            "c",
+                            "anon_0",
+                            "anon_1"
+                          ],
+                          "operatorType": "Expand(All)@neo4j",
+                          "rows": 0,
+                          "pageCacheHitRatio": 0.0,
+                          "pageCacheHits": 0
+                        }
+                      ],
+                      "dbHits": 0,
+                      "identifiers": [
+                        "a",
+                        "b",
+                        "c",
+                        "anon_0",
+                        "anon_1"
+                      ],
+                      "operatorType": "Filter@neo4j",
+                      "rows": 0,
+                      "pageCacheHitRatio": 0.0,
+                      "pageCacheHits": 0
+                    }
+                  ],
+                  "dbHits": 0,
+                  "identifiers": [
+                    "anon_2",
+                    "a",
+                    "b",
+                    "c",
+                    "d",
+                    "anon_0",
+                    "anon_1"
+                  ],
+                  "operatorType": "Expand(All)@neo4j",
+                  "rows": 0,
+                  "pageCacheHitRatio": 0.0,
+                  "pageCacheHits": 0
+                }
+              ],
+              "dbHits": 0,
+              "identifiers": [
+                "anon_2",
+                "a",
+                "b",
+                "c",
+                "d",
+                "anon_0",
+                "anon_1"
+              ],
+              "operatorType": "Filter@neo4j",
+              "rows": 0,
+              "pageCacheHitRatio": 0.0,
+              "pageCacheHits": 0
+            }
+          ],
+          "dbHits": 0,
+          "identifiers": [
+            "`d.tx_id`"
+          ],
+          "operatorType": "Distinct@neo4j",
+          "rows": 0,
+          "pageCacheHitRatio": 0.0,
+          "pageCacheHits": 0
+        }
+      ],
+      "dbHits": 0,
+      "identifiers": [
+        "`d.tx_id`"
+      ],
+      "operatorType": "Sort@neo4j",
+      "rows": 0,
+      "pageCacheHitRatio": 0.0,
+      "pageCacheHits": 0
+    }
+  ],
+  "dbHits": 0,
+  "identifiers": [
+    "`d.tx_id`"
+  ],
+  "operatorType": "ProduceResults@neo4j",
+  "rows": 0,
+  "pageCacheHitRatio": 0.0,
+  "pageCacheHits": 0
+}

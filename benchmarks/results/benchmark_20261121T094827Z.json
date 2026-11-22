@@ -1,0 +1,400 @@
+{
+  "generated_at": "20261121T094827Z",
+  "environment": {
+    "python": "3.12.10",
+    "os": "Windows-11-10.0.26300-SP0",
+    "postgres": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "neo4j": "Neo4j/2026.10.1"
+  },
+  "parameters": {
+    "max_k": 3,
+    "repeats": 3,
+    "warmup": 3,
+    "seeds": 3,
+    "hubs": 2
+  },
+  "data_equivalence": {
+    "pg_transactions": 58097,
+    "neo4j_transactions": 58097,
+    "pg_relationships": 71732,
+    "neo4j_relationships": 71732,
+    "nodes_identical": true,
+    "edges_identical": true,
+    "feature_sample_size": 200,
+    "features_identical_on_sample": true,
+    "nodes_on_short_cycles_k6": 0
+  },
+  "cells": 61,
+  "cells_with_identical_results": 61,
+  "mismatched_query_k": [],
+  "summary": [
+    {
+      "query": "Q01_lookup",
+      "k": "",
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 4.6055,
+      "median_rows": 1
+    },
+    {
+      "query": "Q01_lookup",
+      "k": "",
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 1.011,
+      "median_rows": 1
+    },
+    {
+      "query": "Q02_incoming",
+      "k": "",
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 4.9857,
+      "median_rows": 1
+    },
+    {
+      "query": "Q02_incoming",
+      "k": "",
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 0.8964,
+      "median_rows": 1
+    },
+    {
+      "query": "Q03_outgoing",
+      "k": "",
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 6.0843,
+      "median_rows": 1
+    },
+    {
+      "query": "Q03_outgoing",
+      "k": "",
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 2.2986,
+      "median_rows": 1
+    },
+    {
+      "query": "Q05_upstream",
+      "k": 1,
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 5.7653,
+      "median_rows": 1
+    },
+    {
+      "query": "Q05_upstream",
+      "k": 1,
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 1.3774,
+      "median_rows": 1
+    },
+    {
+      "query": "Q05_upstream",
+      "k": 2,
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 5.6091,
+      "median_rows": 1
+    },
+    {
+      "query": "Q05_upstream",
+      "k": 2,
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 0.9628,
+      "median_rows": 1
+    },
+    {
+      "query": "Q05_upstream",
+      "k": 3,
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 5.3241,
+      "median_rows": 1
+    },
+    {
+      "query": "Q05_upstream",
+      "k": 3,
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 0.8029,
+      "median_rows": 1
+    },
+    {
+      "query": "Q06_downstream",
+      "k": 1,
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 5.1491,
+      "median_rows": 1
+    },
+    {
+      "query": "Q06_downstream",
+      "k": 1,
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 1.1256,
+      "median_rows": 1
+    },
+    {
+      "query": "Q06_downstream",
+      "k": 2,
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 5.1814,
+      "median_rows": 1
+    },
+    {
+      "query": "Q06_downstream",
+      "k": 2,
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 0.8405,
+      "median_rows": 1
+    },
+    {
+      "query": "Q06_downstream",
+      "k": 3,
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 4.5841,
+      "median_rows": 1
+    },
+    {
+      "query": "Q06_downstream",
+      "k": 3,
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 0.9757,
+      "median_rows": 1
+    },
+    {
+      "query": "Q07_fan_in",
+      "k": "",
+      "min_degree": 5,
+      "system": "neo4j",
+      "cells": 1,
+      "median_of_medians_ms": 34.9409,
+      "median_rows": 100
+    },
+    {
+      "query": "Q07_fan_in",
+      "k": "",
+      "min_degree": 5,
+      "system": "postgres",
+      "cells": 1,
+      "median_of_medians_ms": 23.9829,
+      "median_rows": 100
+    },
+    {
+      "query": "Q07_fan_in",
+      "k": "",
+      "min_degree": 10,
+      "system": "neo4j",
+      "cells": 1,
+      "median_of_medians_ms": 39.3831,
+      "median_rows": 100
+    },
+    {
+      "query": "Q07_fan_in",
+      "k": "",
+      "min_degree": 10,
+      "system": "postgres",
+      "cells": 1,
+      "median_of_medians_ms": 22.2883,
+      "median_rows": 100
+    },
+    {
+      "query": "Q07_fan_in",
+      "k": "",
+      "min_degree": 20,
+      "system": "neo4j",
+      "cells": 1,
+      "median_of_medians_ms": 37.0462,
+      "median_rows": 100
+    },
+    {
+      "query": "Q07_fan_in",
+      "k": "",
+      "min_degree": 20,
+      "system": "postgres",
+      "cells": 1,
+      "median_of_medians_ms": 24.487,
+      "median_rows": 100
+    },
+    {
+      "query": "Q08_fan_out",
+      "k": "",
+      "min_degree": 5,
+      "system": "neo4j",
+      "cells": 1,
+      "median_of_medians_ms": 40.9161,
+      "median_rows": 100
+    },
+    {
+      "query": "Q08_fan_out",
+      "k": "",
+      "min_degree": 5,
+      "system": "postgres",
+      "cells": 1,
+      "median_of_medians_ms": 22.459,
+      "median_rows": 100
+    },
+    {
+      "query": "Q08_fan_out",
+      "k": "",
+      "min_degree": 10,
+      "system": "neo4j",
+      "cells": 1,
+      "median_of_medians_ms": 52.3592,
+      "median_rows": 100
+    },
+    {
+      "query": "Q08_fan_out",
+      "k": "",
+      "min_degree": 10,
+      "system": "postgres",
+      "cells": 1,
+      "median_of_medians_ms": 21.4202,
+      "median_rows": 100
+    },
+    {
+      "query": "Q08_fan_out",
+      "k": "",
+      "min_degree": 20,
+      "system": "neo4j",
+      "cells": 1,
+      "median_of_medians_ms": 27.9487,
+      "median_rows": 16
+    },
+    {
+      "query": "Q08_fan_out",
+      "k": "",
+      "min_degree": 20,
+      "system": "postgres",
+      "cells": 1,
+      "median_of_medians_ms": 22.7037,
+      "median_rows": 16
+    },
+    {
+      "query": "SJ2_selfjoin",
+      "k": "",
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 8.4312,
+      "median_rows": 0
+    },
+    {
+      "query": "SJ2_selfjoin",
+      "k": "",
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 1.1975,
+      "median_rows": 0
+    },
+    {
+      "query": "SJ3_selfjoin",
+      "k": "",
+      "min_degree": "",
+      "system": "neo4j",
+      "cells": 5,
+      "median_of_medians_ms": 4.5761,
+      "median_rows": 0
+    },
+    {
+      "query": "SJ3_selfjoin",
+      "k": "",
+      "min_degree": "",
+      "system": "postgres",
+      "cells": 5,
+      "median_of_medians_ms": 1.4055,
+      "median_rows": 0
+    }
+  ],
+  "experiment_E1": [
+    {
+      "state": "with_index",
+      "k": 1,
+      "seeds": 3,
+      "median_of_medians_ms": 2.2727,
+      "plan_scans": [
+        "Index Only Scan"
+      ],
+      "shared_blocks": 15
+    },
+    {
+      "state": "with_index",
+      "k": 3,
+      "seeds": 3,
+      "median_of_medians_ms": 1.0166,
+      "plan_scans": [
+        "Index Only Scan"
+      ],
+      "shared_blocks": 39
+    },
+    {
+      "state": "with_index",
+      "k": 6,
+      "seeds": 3,
+      "median_of_medians_ms": 0.8247,
+      "plan_scans": [
+        "Index Only Scan"
+      ],
+      "shared_blocks": 39
+    },
+    {
+      "state": "without_index",
+      "k": 1,
+      "seeds": 3,
+      "median_of_medians_ms": 5.4832,
+      "plan_scans": [
+        "Seq Scan"
+      ],
+      "shared_blocks": 1946
+    },
+    {
+      "state": "without_index",
+      "k": 3,
+      "seeds": 3,
+      "median_of_medians_ms": 12.559,
+      "plan_scans": [
+        "Seq Scan"
+      ],
+      "shared_blocks": 4268
+    },
+    {
+      "state": "without_index",
+      "k": 6,
+      "seeds": 3,
+      "median_of_medians_ms": 12.8755,
+      "plan_scans": [
+        "Seq Scan"
+      ],
+      "shared_blocks": 4268
+    }
+  ]
+}
