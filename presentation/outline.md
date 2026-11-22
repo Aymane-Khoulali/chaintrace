@@ -1,9 +1,9 @@
 # ChainTrace — Final Oral Presentation Plan
 
-**Project:** Bitcoin Transaction Graph: Tracing Illicit Funds  
-**University:** Université Internationale de Rabat (UIR)  
-**Module:** NoSQL Databases  
-**Instructor:** Professor Anas Knari  
+**Project:** Bitcoin Transaction Graph: Tracing Illicit Funds
+**University:** Université Internationale de Rabat (UIR)
+**Module:** NoSQL Databases
+**Instructor:** Professor Anas Knari
 **Academic year:** 2026–2027
 
 ## Presentation approach
