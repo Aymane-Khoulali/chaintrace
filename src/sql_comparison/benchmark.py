@@ -369,59 +369,156 @@ def build_cells(seeds: dict, max_k: int) -> list[dict]:
     return cells
 
 
-def measure(fn, warmup: int, repeats: int):
+def measure(fn, warmup: int, repeats: int, on_result=None):
+    """Measure executions; inspect results outside the timed interval."""
+    if warmup < 0 or repeats < 1:
+        raise ValueError("warmup must be >= 0 and repeats must be >= 1")
+
     for _ in range(warmup):
         fn()
+
     times, last, server = [], None, []
+
     for _ in range(repeats):
         t0 = time.perf_counter()
         out = fn()
-        times.append((time.perf_counter() - t0) * 1000)
+        elapsed_ms = (time.perf_counter() - t0) * 1000
+
+        times.append(elapsed_ms)
         last = out
+
         if isinstance(out, tuple):
             server.append(out[1])
+
+        if on_result is not None:
+            on_result(out)
+
     return times, last, server
 
 
 def run_benchmark(sy: Systems, cells, warmup, repeats, raw_path: Path) -> list[dict]:
-    print(f"\n[3/5] Latency benchmark: {len(cells)} cells x 2 systems x {repeats} runs ...")
-    rows, mismatches = [], 0
+    """Benchmark equivalent queries, verifying every measured result."""
+    print(
+        f"\\n[3/5] Latency benchmark: "
+        f"{len(cells)} cells x 2 systems x {repeats} runs ..."
+    )
+
+    if repeats < 1:
+        raise ValueError("repeats must be >= 1")
+
+    rows = []
+
     with raw_path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(["system", "query", "seed_group", "tx_id", "k", "min_degree",
-                         "run_no", "client_ms", "server_ms", "rows", "result_sha256"])
+        writer.writerow([
+            "system", "query", "seed_group", "tx_id", "k",
+            "min_degree", "run_no", "client_ms", "server_ms",
+            "rows", "result_sha256",
+        ])
+
         for i, cell in enumerate(cells, 1):
-            name, params = cell["query"], cell["params"]
+            name = cell["query"]
+            params = cell["params"]
             results = {}
-            order = ("postgres", "neo4j") if i % 2 else ("neo4j", "postgres")
+
+            order = (
+                ("postgres", "neo4j")
+                if i % 2
+                else ("neo4j", "postgres")
+            )
+
             for system in order:
+                measured_results = []
+
+                def record_result(out):
+                    query_rows = out if system == "postgres" else out[0]
+                    measured_results.append(canonical_hash(query_rows))
+
                 try:
                     if system == "postgres":
-                        times, out, server = measure(lambda: sy.run_sql(name, params), warmup, repeats)
-                        n, h = canonical_hash(out)
+                        times, _, server = measure(
+                            lambda: sy.run_sql(name, params),
+                            warmup,
+                            repeats,
+                            on_result=record_result,
+                        )
                         server = [""] * len(times)
                     else:
-                        times, out, server = measure(lambda: sy.run_cypher(name, params), warmup, repeats)
-                        n, h = canonical_hash(out[0])
-                except Exception as exc:  # timeout or error: record and continue
-                    print(f"   ! {system} {name} {params}: {type(exc).__name__}: {exc}")
-                    times, server, n, h = [], [], -1, f"ERROR:{type(exc).__name__}"
-                for run_no, (t, s) in enumerate(zip(times, server), 1):
-                    writer.writerow([system, name, cell["seed_group"], cell["tx_id"], cell["k"],
-                                     cell.get("min_degree", ""), run_no, round(t, 4), s, n, h])
+                        times, _, server = measure(
+                            lambda: sy.run_cypher(name, params),
+                            warmup,
+                            repeats,
+                            on_result=record_result,
+                        )
+                except Exception as exc:
+                    raise RuntimeError(
+                        f"Benchmark query failed: {system}, "
+                        f"{name}, params={params}"
+                    ) from exc
+
+                if len(measured_results) != repeats:
+                    raise RuntimeError(
+                        f"Missing measured results for {system} {name}"
+                    )
+
+                for run_no, (t, s, (n, h)) in enumerate(
+                    zip(times, server, measured_results),
+                    1,
+                ):
+                    writer.writerow([
+                        system,
+                        name,
+                        cell["seed_group"],
+                        cell["tx_id"],
+                        cell["k"],
+                        cell.get("min_degree", ""),
+                        run_no,
+                        round(t, 4),
+                        s,
+                        n,
+                        h,
+                    ])
+
+                unique_results = set(measured_results)
+
+                if len(unique_results) != 1:
+                    raise RuntimeError(
+                        f"Inconsistent results across measured runs: "
+                        f"{system}, {name}, params={params}"
+                    )
+
+                n, h = measured_results[0]
                 results[system] = (times, n, h)
-            same = results["postgres"][2] == results["neo4j"][2]
-            mismatches += not same
+
+            pg_result = results["postgres"][1:]
+            neo_result = results["neo4j"][1:]
+
+            if pg_result != neo_result:
+                raise RuntimeError(
+                    f"SQL/Cypher result mismatch: "
+                    f"{name}, params={params}"
+                )
+
             for system, (times, n, h) in results.items():
                 rows.append({
-                    "system": system, "query": name, "seed_group": cell["seed_group"],
-                    "tx_id": cell["tx_id"], "k": cell["k"], "min_degree": cell.get("min_degree", ""),
-                    "rows": n, "median_ms": round(statistics.median(times), 4) if times else None,
-                    "p95_ms": round(sorted(times)[int(0.95 * (len(times) - 1))], 4) if times else None,
-                    "results_identical": same,
+                    "system": system,
+                    "query": name,
+                    "seed_group": cell["seed_group"],
+                    "tx_id": cell["tx_id"],
+                    "k": cell["k"],
+                    "min_degree": cell.get("min_degree", ""),
+                    "rows": n,
+                    "median_ms": round(statistics.median(times), 4),
+                    "p95_ms": round(
+                        sorted(times)[int(0.95 * (len(times) - 1))],
+                        4,
+                    ),
+                    "results_identical": True,
                 })
+
             if i % 25 == 0 or i == len(cells):
-                print(f"   {i}/{len(cells)} cells done, result mismatches so far: {mismatches}")
+                print(f"   {i}/{len(cells)} cells verified")
+
     return rows
 
 
