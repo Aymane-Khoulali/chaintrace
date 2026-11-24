@@ -1,0 +1,408 @@
+\chapter{Reproducibility and Installation Guide}
+\label{app:reproducibility}
+
+\section{Purpose}
+
+This appendix describes how the ChainTrace development
+environment can be reconstructed, how its validated
+dataset can be imported, and how its implementation
+can be inspected and tested.
+
+The instructions distinguish initial database setup
+from read-only verification. Initial ingestion must
+not be rerun against a populated graph.
+
+\section{Prerequisites}
+
+The documented development environment requires:
+
+\begin{itemize}
+    \item Python 3.12;
+    \item Docker and Docker Compose;
+    \item Git;
+    \item the original Elliptic Bitcoin Transaction
+    Dataset CSV files;
+    \item sufficient local storage and memory for
+    the selected development subset.
+\end{itemize}
+
+The documented database versions are Neo4j
+2026.10.1 and PostgreSQL 16.
+
+The deployed systems are standalone database
+instances, not a distributed database cluster.
+
+\section{Obtaining the Source Code}
+
+The project repository is available at:
+
+\begin{center}
+\url{https://github.com/Aymane-Khoulali/chaintrace}
+\end{center}
+
+A fresh local checkout can be obtained using:
+
+\begin{verbatim}
+git clone \
+  https://github.com/Aymane-Khoulali/chaintrace.git
+cd chaintrace
+\end{verbatim}
+
+The exact revision used for an experiment should
+be recorded using:
+
+\begin{verbatim}
+git rev-parse HEAD
+\end{verbatim}
+
+\section{Python Environment}
+
+Create a Python virtual environment and install
+the project's declared dependencies:
+
+\begin{verbatim}
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+\end{verbatim}
+
+The activation command shown is for Unix-like
+shells. Windows users should use the appropriate
+virtual-environment activation script.
+
+\section{Dataset Acquisition}
+
+ChainTrace uses the Elliptic Bitcoin Transaction
+Dataset, distributed separately from its code.
+
+The source location is:
+
+\begin{center}
+\url{https://www.kaggle.com/datasets/ellipticco/elliptic-data-set}
+\end{center}
+
+The three raw files must be placed under
+\texttt{data/raw/elliptic/}:
+
+\begin{verbatim}
+elliptic_txs_classes.csv
+elliptic_txs_features.csv
+elliptic_txs_edgelist.csv
+\end{verbatim}
+
+The raw dataset is not committed to the project
+repository.
+
+Users must consult the source provider's
+applicable terms and licensing information
+before redistribution.
+
+\section{Environment Configuration}
+
+Create a local configuration file from the
+provided example:
+
+\begin{verbatim}
+cp .env.example .env
+\end{verbatim}
+
+Configure the local Neo4j and PostgreSQL
+credentials according to the example
+environment file and Docker configuration.
+
+Passwords and other secrets must not be
+included in version control, academic
+screenshots, or published benchmark outputs.
+
+\section{Starting Database Services}
+
+From the project root:
+
+\begin{verbatim}
+docker compose up -d
+docker compose ps
+\end{verbatim}
+
+The Docker Compose configuration declares
+the \texttt{neo4j} and \texttt{postgres} services.
+
+The local Neo4j Browser is available at:
+
+\begin{center}
+\url{http://localhost:7474}
+\end{center}
+
+The documented Neo4j Bolt address is:
+
+\begin{verbatim}
+bolt://localhost:7687
+\end{verbatim}
+
+Actual database credentials must come from the
+local environment configuration.
+
+\section{Initial Neo4j Ingestion}
+
+\textbf{Safety requirement:} The following
+command is intended for an initially empty
+ChainTrace development graph. It must not
+be executed against a graph that already
+contains imported ChainTrace records.
+
+\begin{verbatim}
+python -m src.ingestion.run_ingestion
+\end{verbatim}
+
+The loader performs preprocessing,
+classification normalization, temporal
+subset selection, validation, schema setup,
+batched insertion, and final count checks.
+
+The documented batch size is 1,000.
+
+The expected development-subset contents are:
+
+\begin{table}[htbp]
+\centering
+\caption{Expected initial Neo4j import results}
+\label{tab:appendix-ingestion}
+\begin{tabular}{lr}
+\toprule
+Metric & Expected result \\
+\midrule
+Transaction nodes & 58,097 \\
+Directed relationships & 71,732 \\
+Illicit transactions & 524 \\
+Licit transactions & 11,944 \\
+Unknown transactions & 45,629 \\
+Node batches & 59 \\
+Relationship batches & 72 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The ingestion runner refuses to proceed if
+ChainTrace transaction nodes or relationships
+already exist in the target graph.
+
+A partial or failed import should be
+investigated using the documented recovery
+procedure, not automatically cleared.
+
+\section{Read-Only Neo4j Verification}
+
+The following Cypher queries are safe to run
+against an already populated development graph.
+
+\subsection{Transaction Count}
+
+\begin{verbatim}
+MATCH (t:Transaction)
+RETURN count(t) AS transactions;
+\end{verbatim}
+
+Expected result: 58,097.
+
+\subsection{Directed Relationship Count}
+
+\begin{verbatim}
+MATCH (:Transaction)-[r:FLOW_TO]->
+      (:Transaction)
+RETURN count(r) AS relationships;
+\end{verbatim}
+
+Expected result: 71,732.
+
+\subsection{Classification Distribution}
+
+\begin{verbatim}
+MATCH (t:Transaction)
+RETURN t.classification AS label,
+       count(t) AS transactions
+ORDER BY label;
+\end{verbatim}
+
+Expected counts are 524 illicit,
+11,944 licit, and 45,629 unknown.
+
+\subsection{Temporal and Feature Validation}
+
+\begin{verbatim}
+MATCH (t:Transaction)
+RETURN min(size(t.features)) AS min_features,
+       max(size(t.features)) AS max_features,
+       min(t.time_step) AS first_step,
+       max(t.time_step) AS last_step;
+\end{verbatim}
+
+Expected feature lengths are 165 and the
+temporal range is 1 through 10.
+
+\section{Reproducing a Directed Transaction Path}
+
+One verified example is:
+
+\begin{verbatim}
+MATCH p =
+  (a:Transaction)-[:FLOW_TO]->
+  (b:Transaction)-[:FLOW_TO]->
+  (c:Transaction)
+WHERE a.tx_id = 34507328
+  AND c.tx_id = 43478842
+RETURN p
+LIMIT 5;
+\end{verbatim}
+
+The validated path connects transactions
+34507328, 16134, and 43478842.
+
+Their respective classifications are
+unknown, unknown, and licit.
+
+The returned relationships preserve the
+direction recorded in the source edge list.
+
+\section{Illicit-Seed Neighborhood Investigation}
+
+The following bounded investigation identifies
+distinct transactions within at most two hops
+of a selected illicit transaction:
+
+\begin{verbatim}
+MATCH (seed:Transaction)
+WHERE seed.classification = 'illicit'
+  AND seed.tx_id = 3205536
+MATCH p = (seed)-[:FLOW_TO*1..2]-
+          (related:Transaction)
+RETURN related.tx_id AS transaction,
+       min(length(p)) AS minimum_hops
+ORDER BY minimum_hops, transaction;
+\end{verbatim}
+
+In the verified development graph, this
+query returned 16 distinct reachable
+transactions.
+
+Because the relationship pattern is traversed
+in either direction, this example describes
+structural proximity rather than a strictly
+downstream flow of funds.
+
+The observed result does not independently
+establish illicit activity by any reachable
+transaction.
+
+\section{Testing}
+
+The documented Python test command is:
+
+\begin{verbatim}
+python -m pytest tests/ -v
+\end{verbatim}
+
+Integration tests may require locally running
+database services and suitable test credentials.
+
+Test results should be reported with the
+source revision, environment, and database
+state used for execution.
+
+\section{PostgreSQL Comparison}
+
+The repository contains a PostgreSQL
+comparison implementation under:
+
+\begin{verbatim}
+src/sql_comparison/
+\end{verbatim}
+
+Relevant Python modules include:
+
+\begin{verbatim}
+load_postgres.py
+benchmark.py
+plot_benchmark.py
+\end{verbatim}
+
+The PostgreSQL schema, ingestion procedure,
+query definitions, and benchmark parameters
+must be followed from the corresponding
+version-controlled implementation and
+documentation.
+
+This appendix does not prescribe an unverified
+command-line interface for these modules.
+
+The comparison database must be loaded from
+the same validated dataset subset before
+SQL/Cypher results are compared.
+
+\section{Benchmark Reproducibility}
+
+Benchmark procedures and recorded outputs are
+described in the repository documentation,
+including:
+
+\begin{verbatim}
+docs/benchmark-methodology.md
+docs/benchmark-results.md
+docs/figures/
+\end{verbatim}
+
+The methodology document includes proposed
+experiments. Proposed configurations must be
+distinguished from experiments that were
+actually executed and recorded.
+
+A reproducible benchmark report should identify
+the hardware environment, database versions,
+indexes, source revision, dataset size,
+query parameters, cache state, repetition
+count, and measurement method.
+
+Neo4j and PostgreSQL result equivalence should
+be verified before latency measurements
+are interpreted.
+
+Client-observed latency and server-reported
+execution time must not be treated as
+interchangeable metrics.
+
+\section{Evidence and Recovery Notes}
+
+Repository documentation includes:
+
+\begin{verbatim}
+docs/ingestion-guide.md
+docs/ingestion-results.md
+docs/benchmark-results.md
+docs/evidence/
+\end{verbatim}
+
+The project uses persistent Docker volumes,
+but these are not substitutes for independent
+backups.
+
+Do not delete Docker volumes or clear existing
+database records merely to rerun ingestion.
+
+Any recovery operation should begin with
+inspection of the database state and the
+corresponding documented procedure.
+
+\section{Scope of Reproducibility}
+
+The reported results are tied to the
+validated development subset and recorded
+experimental environments.
+
+Rebuilding the software and reproducing
+data counts does not necessarily produce
+identical wall-clock timings on different
+hardware.
+
+The project therefore emphasizes
+reproducible datasets, query semantics,
+validation procedures, and transparent
+benchmark conditions rather than claiming
+hardware-independent performance.

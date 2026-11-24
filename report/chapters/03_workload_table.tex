@@ -1,0 +1,122 @@
+% ChainTrace operational workload specification
+% Targets below are proposed requirements, not measured results.
+
+\subsection{Operational Workload Catalogue}
+\label{sec:workload-catalogue}
+
+The design is driven by a defined workload of transaction
+lookups, directed relationship investigations, structural
+analyses, and database evaluation procedures.
+
+Tables~\ref{tab:workload-interactive} and
+\ref{tab:workload-analytical} define twelve representative
+operations.
+
+The expected frequencies describe the intended usage
+of the academic investigation prototype, rather than
+frequencies observed from real production users.
+
+Similarly, latency values are proposed engineering
+targets. They must not be confused with the experimental
+measurements reported in Chapter~8.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Interactive and investigative query workload}
+\label{tab:workload-interactive}
+\begin{tabular}{p{1cm}p{5.3cm}p{3cm}p{3.2cm}}
+\toprule
+ID & Operation & Expected frequency & Latency target \\
+\midrule
+Q01 & Retrieve transaction by identifier
+& High; repeated interactive reads
+& Under 1 second \\
+
+Q02 & Filter transactions by classification
+& Medium; interactive exploration
+& Under 2 seconds \\
+
+Q03 & Filter transactions by temporal step
+& Medium; interactive exploration
+& Under 2 seconds \\
+
+Q04 & Retrieve immediate incoming neighbors
+& High; investigation
+& Under 1 second \\
+
+Q05 & Trace upstream transactions within
+a bounded number of hops
+& High; investigation
+& Under 5 seconds \\
+
+Q06 & Trace downstream transactions within
+a bounded number of hops
+& High; investigation
+& Under 5 seconds \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Structural, analytical, and evaluation workload}
+\label{tab:workload-analytical}
+\begin{tabular}{p{1cm}p{5.3cm}p{3cm}p{3.2cm}}
+\toprule
+ID & Operation & Expected frequency & Latency target \\
+\midrule
+Q07 & Retrieve the bounded neighborhood
+of an illicit transaction
+& Medium; investigation
+& Under 5 seconds \\
+
+Q08 & Identify high fan-in and fan-out
+transactions
+& Medium; interactive analysis
+& Under 5 seconds \\
+
+Q09 & Detect directed transaction chains
+& Medium; investigation
+& Under 5 seconds \\
+
+Q10 & Calculate degree and sampled
+betweenness centrality
+& Low; analytical batch
+& Under 60 seconds \\
+
+Q11 & Run community detection using
+Leiden or Louvain
+& Low; analytical batch
+& Under 60 seconds \\
+
+Q12 & Compare equivalent SQL and Cypher
+query results and execution plans
+& Low; diagnostic batch
+& Document and measure separately \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Workload assumptions.}
+
+Interactive operations prioritize bounded response times,
+whereas graph algorithms and full comparison campaigns
+are treated as batch workloads.
+
+The targets assume the validated development subset
+of 58,097 transactions and 71,732 directed relationships.
+
+Traversal depth, starting transaction, result size,
+database indexes, caching state, and hardware resources
+can materially affect execution times.
+
+A latency target is not a claim that every query
+satisfies the target. Actual observed results and
+methodological limitations are discussed in Chapter~8.
+
+The workload catalogue informs the choice of
+transaction-oriented graph modeling, directed
+relationships, indexing, and bounded path queries.
+
