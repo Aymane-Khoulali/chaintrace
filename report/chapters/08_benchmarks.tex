@@ -118,7 +118,7 @@ Transaction sets (identifier, label, time step) & identical
   (58,097 = 58,097) \\
 Directed relationship sets & identical (71,732 = 71,732) \\
 Feature vectors (deterministic sample of 200) & identical \\
-Transactions on a cycle of up to 6 hops & 0 (acyclic subset) \\
+Transactions on a cycle of up to 6 hops & 0 (within tested bound) \\
 SQL and Cypher results (SHA-256 of normalized rows) & \textbf{431 / 431
   cells identical} \\
 \bottomrule
@@ -277,7 +277,7 @@ incoming-flow index}
 \begin{tabular}{rrrrrl}
 \toprule
 $k$ & \textbf{With index} & \textbf{Without} & \textbf{Slowdown} &
-  \textbf{Shared buffers} & \textbf{Plan (with $\rightarrow$ without)} \\
+  \textbf{Shared buffer accesses} & \textbf{Plan (with $\rightarrow$ without)} \\
 \midrule
 1 & 0.70 ms & 8.81 ms & 12.5$\times$ & 20 $\rightarrow$ 1,946 &
   Index Only Scan $\rightarrow$ Seq Scan \\
@@ -298,8 +298,10 @@ $k$ & \textbf{With index} & \textbf{Without} & \textbf{Slowdown} &
 
 Without the index, the anchor and every recursive step of upstream tracing
 become sequential scans of \texttt{tx\_flow}: latency increases by a factor
-of 12.5 to 13.1 and the number of shared buffers read increases by a factor
-of 76 at $k = 3$ and $k = 6$.
+of 12.5 to 13.1, while the reported shared-buffer access count increases
+by approximately 76 times at $k = 3$ and $k = 6$. These buffer counts
+must not be interpreted as physical disk reads without distinguishing
+cache hits from block reads in the underlying PostgreSQL plan.
 
 \subsection{Ingestion}
 
@@ -380,7 +382,7 @@ end-to-end latency than Neo4j accessed from Python, while Neo4j offered
 much simpler traversal queries and a server time that remained almost
 constant with depth. Neo4j's advantages would be expected to matter more
 on denser graphs, deeper or unbounded traversals and path-oriented
-questions, which this sparse and acyclic subset does not exercise.
+questions, which this sparse subset and the bounded investigations do not fully exercise.
 PostgreSQL remains strong for lookups, set-based aggregation and bulk
 loading. These results describe this workload and environment; they are
 not a general ranking of the two databases.
@@ -401,8 +403,8 @@ not a general ranking of the two databases.
   \item Client latency includes the cost of the Python drivers, which is
         higher for the Neo4j driver.
   \item Only the development subset (time steps 1--10) was measured; it is
-        sparse and acyclic, which favours index-based relational
-        traversal.
+        sparse, and the implemented cycle check found no cycles of up to
+        six hops; these properties limit the tested traversal scenarios.
   \item Each ``deep'' group contains five seeds; other seeds may behave
         differently.
   \item Only warm-cache measurements were performed.
