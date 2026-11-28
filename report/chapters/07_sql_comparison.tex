@@ -1,4 +1,468 @@
 \chapter{PostgreSQL and SQL Comparison}
+\label{ch:sql-comparison}
 
-% TODO: Integrate reviewed project evidence and
-% the responsible team member's final contribution.
+This chapter describes the relational counterpart of the ChainTrace graph:
+the PostgreSQL schema, the SQL translation of the investigation queries,
+the rules used to make SQL and Cypher answer exactly the same questions,
+and the loading of the validated development subset into PostgreSQL.
+Performance measurements are presented in Chapter~\ref{ch:benchmarks}.
+
+The goal of this workstream is not to replace Neo4j, but to answer the
+project requirement of comparing graph traversals with equivalent SQL
+queries (FR-11, Q14) under controlled and verifiable conditions.
+
+% --------------------------------------------------
+\section{Relational Model}
+\label{sec:relational-model}
+
+The relational model mirrors the approved graph model
+\begin{center}
+\texttt{(:Transaction)-[:FLOW\_TO]->(:Transaction)}
+\end{center}
+with two tables: one row per transaction and one row per directed
+relationship.
+
+{\small
+\begin{verbatim}
+CREATE TABLE IF NOT EXISTS transactions (
+    tx_id          BIGINT PRIMARY KEY,
+    classification TEXT NOT NULL
+                   CHECK (classification IN ('illicit','licit','unknown')),
+    time_step      SMALLINT NOT NULL CHECK (time_step BETWEEN 1 AND 49),
+    features       DOUBLE PRECISION[] NOT NULL
+                   CHECK (cardinality(features) = 165)
+);
+
+CREATE TABLE IF NOT EXISTS tx_flow (
+    src_tx_id BIGINT NOT NULL REFERENCES transactions (tx_id),
+    dst_tx_id BIGINT NOT NULL REFERENCES transactions (tx_id),
+    PRIMARY KEY (src_tx_id, dst_tx_id),
+    CHECK (src_tx_id <> dst_tx_id)
+);
+
+-- incoming flows (upstream tracing, fan-in)
+CREATE INDEX IF NOT EXISTS idx_tx_flow_dst_src
+    ON tx_flow (dst_tx_id, src_tx_id);
+\end{verbatim}
+}
+
+Table~\ref{tab:graph-to-relational} summarizes how each element of the
+graph model is represented in PostgreSQL.
+
+\begin{table}[H]
+\centering
+\caption{Mapping between the Neo4j graph model and the PostgreSQL schema}
+\label{tab:graph-to-relational}
+\begin{tabular}{p{6cm}p{8cm}}
+\toprule
+\textbf{Neo4j} & \textbf{PostgreSQL} \\
+\midrule
+\texttt{:Transaction} node & row of \texttt{transactions} \\
+Uniqueness constraint on \texttt{tx\_id} & \texttt{PRIMARY KEY (tx\_id)} \\
+\texttt{:FLOW\_TO} relationship & row of \texttt{tx\_flow}
+  (\texttt{src\_tx\_id} $\rightarrow$ \texttt{dst\_tx\_id}) \\
+Relationship endpoints must exist & two \texttt{FOREIGN KEY} constraints \\
+No duplicate relationship (\texttt{MERGE}) & \texttt{PRIMARY KEY (src\_tx\_id, dst\_tx\_id)} \\
+Following outgoing relationships & primary-key index (leading column \texttt{src\_tx\_id}) \\
+Following incoming relationships & \texttt{idx\_tx\_flow\_dst\_src (dst\_tx\_id, src\_tx\_id)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Design decisions}
+
+\begin{itemize}
+  \item \textbf{Original identifiers.} The Elliptic \texttt{txId} is kept
+        unchanged as \texttt{tx\_id} (no surrogate key), so that every
+        PostgreSQL result can be compared identifier by identifier with
+        the corresponding Neo4j result.
+  \item \textbf{Same normalized labels.} Classifications use the same
+        values as Neo4j (\texttt{illicit}, \texttt{licit},
+        \texttt{unknown}); the \texttt{CHECK} constraint rejects any
+        other value. An \texttt{ENUM} or lookup table was not used, to
+        keep result types identical in both systems.
+  \item \textbf{Direction preserved.} \texttt{src\_tx\_id} corresponds to
+        the source column \texttt{txId1} and \texttt{dst\_tx\_id} to
+        \texttt{txId2}, exactly as \texttt{FLOW\_TO} in Neo4j.
+  \item \textbf{Constraints mirror the validation pipeline.} Duplicate
+        identifiers, self-loops, dangling endpoints, invalid labels and
+        wrong feature counts are rejected by the database itself, so the
+        relational data cannot silently diverge from the graph.
+  \item \textbf{One index per traversal direction.} The primary key of
+        \texttt{tx\_flow} already serves outgoing traversals. Incoming
+        traversals need the additional index
+        \texttt{idx\_tx\_flow\_dst\_src}; its effect is measured in
+        Section~\ref{sec:e1}.
+\end{itemize}
+
+\subsection{Feature storage}
+
+Neo4j stores the 165 anonymized features as one ordered list property.
+For a fair comparison of storage and loading costs, PostgreSQL stores the
+same values in the same order in a single \texttt{DOUBLE PRECISION[]}
+column. Table~\ref{tab:feature-options} lists the alternatives considered.
+
+\begin{table}[H]
+\centering
+\caption{Feature storage alternatives in PostgreSQL}
+\label{tab:feature-options}
+\begin{tabular}{p{5cm}p{9cm}}
+\toprule
+\textbf{Option} & \textbf{Decision} \\
+\midrule
+Array column & \textbf{Chosen}: equivalent to the Neo4j list property,
+  order preserved \\
+165 columns \texttt{f1}\ldots\texttt{f165} & Rejected: heavy schema; no
+  query filters on an individual feature \\
+Entity--attribute--value table & Rejected: $203{,}769 \times 165 \approx
+  33.6$ million rows for the full dataset \\
+Features omitted & Rejected: PostgreSQL would appear artificially smaller
+  and faster to load \\
+Separate 1-to-1 feature table & Possible optimization: traversals never
+  read features (not measured) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+PostgreSQL arrays are 1-indexed, so \texttt{features[1]} in SQL
+corresponds to \texttt{features[0]} in Cypher and to the source column
+\texttt{feature\_1}.
+
+% --------------------------------------------------
+\section{SQL Equivalents of the Investigation Queries}
+\label{sec:sql-queries}
+
+The query identifiers follow the workload defined in the requirements
+(see the workload requirements). Each SQL query has a Cypher counterpart
+executed on Neo4j with the same parameters.
+
+\subsection{Lookup and one-hop neighbours (Q01--Q03)}
+
+A transaction lookup is a primary-key search. A one-hop traversal becomes
+a lookup on \texttt{tx\_flow}, on \texttt{src\_tx\_id} for outgoing flows
+and on \texttt{dst\_tx\_id} for incoming flows:
+
+{\small
+\begin{verbatim}
+-- Q03 outgoing (Q02 incoming: swap src_tx_id and dst_tx_id)
+SELECT dst_tx_id FROM tx_flow
+WHERE src_tx_id = %(tx_id)s
+ORDER BY dst_tx_id;
+\end{verbatim}
+}
+
+\noindent Cypher equivalent:
+
+{\small
+\begin{verbatim}
+MATCH (:Transaction {tx_id: $tx_id})-[:FLOW_TO]->(d)
+RETURN d.tx_id ORDER BY d.tx_id
+\end{verbatim}
+}
+
+\subsection{Multi-hop tracing with recursive CTEs (Q05, Q06)}
+
+Downstream tracing returns every transaction reachable within $k$ hops,
+with its minimum distance:
+
+{\small
+\begin{verbatim}
+-- Q06 downstream tracing within k hops
+WITH RECURSIVE reach (tx_id, depth) AS (
+    SELECT dst_tx_id, 1 FROM tx_flow
+    WHERE src_tx_id = %(tx_id)s                    -- anchor: first hop
+  UNION
+    SELECT f.dst_tx_id, r.depth + 1
+    FROM reach r
+    JOIN tx_flow f ON f.src_tx_id = r.tx_id        -- one more hop
+    WHERE r.depth < %(k)s                          -- depth bound
+)
+SELECT tx_id, MIN(depth) FROM reach
+WHERE tx_id <> %(tx_id)s
+GROUP BY tx_id ORDER BY tx_id;
+\end{verbatim}
+}
+
+\noindent Cypher equivalent:
+
+{\small
+\begin{verbatim}
+MATCH p = (s:Transaction {tx_id: $tx_id})-[:FLOW_TO*1..k]->(t:Transaction)
+WHERE t <> s
+RETURN t.tx_id, min(length(p)) ORDER BY t.tx_id
+\end{verbatim}
+}
+
+\begin{itemize}
+  \item \texttt{UNION} (rather than \texttt{UNION ALL}) removes duplicate
+        \texttt{(tx\_id, depth)} rows at each level, so a transaction
+        reached through several paths does not multiply the work.
+  \item \texttt{MIN(depth)} returns the shortest distance, like
+        \texttt{min(length(p))} in Cypher.
+  \item The depth bound guarantees termination, even if the data
+        contained cycles.
+  \item In Cypher, the bound of a variable-length pattern cannot be a
+        query parameter; the Python layer inserts a validated integer
+        between 1 and 6. In SQL, \texttt{k} is an ordinary parameter.
+\end{itemize}
+
+Upstream tracing (Q05) is the same query in the opposite direction
+(\texttt{f.dst\_tx\_id = r.tx\_id}, returning \texttt{f.src\_tx\_id}) and
+relies on \texttt{idx\_tx\_flow\_dst\_src}. The requirement to retrieve all
+transactions within $k$ hops of an illicit transaction, regardless of
+direction (Q04), is expressed by following both directions in the
+recursive step through a \texttt{LATERAL} sub-query, because PostgreSQL
+allows the recursive CTE to be referenced only once. Upstream and
+downstream traversals are benchmarked separately, as agreed within the
+team.
+
+\subsection{Fixed-depth self-joins}
+
+The project brief explicitly asks to compare a traversal with equivalent
+SQL self-joins. A fixed three-hop traversal needs one join per hop:
+
+{\small
+\begin{verbatim}
+-- exactly 3 hops downstream, node-simple paths
+SELECT DISTINCT f3.dst_tx_id
+FROM tx_flow f1
+JOIN tx_flow f2 ON f2.src_tx_id = f1.dst_tx_id
+JOIN tx_flow f3 ON f3.src_tx_id = f2.dst_tx_id
+WHERE f1.src_tx_id = %(tx_id)s
+  AND f2.dst_tx_id <> f1.src_tx_id
+  AND f3.dst_tx_id NOT IN (f1.src_tx_id, f1.dst_tx_id)
+ORDER BY 1;
+\end{verbatim}
+}
+
+\noindent Cypher equivalent:
+
+{\small
+\begin{verbatim}
+MATCH (a:Transaction {tx_id: $tx_id})-[:FLOW_TO]->(b)-[:FLOW_TO]->(c)
+      -[:FLOW_TO]->(d:Transaction)
+WHERE c <> a AND d <> a AND d <> b
+RETURN DISTINCT d.tx_id ORDER BY d.tx_id
+\end{verbatim}
+}
+
+The SQL text grows with the depth, which must be known when the query is
+written, while the Cypher version changes a single pattern. The explicit
+inequalities are needed to reproduce the node-simple path rule used on
+the Cypher side; without them, a SQL walk can return to its starting
+transaction around a cycle (Section~\ref{sec:path-semantics}).
+
+\subsection{Fan-in and fan-out (Q07, Q08)}
+
+Degree-based patterns become set-based aggregations over the whole edge
+table:
+
+{\small
+\begin{verbatim}
+-- Q07 fan-in (Q08 fan-out: group by src_tx_id)
+SELECT dst_tx_id, count(*) AS n FROM tx_flow
+GROUP BY dst_tx_id HAVING count(*) >= %(min_degree)s
+ORDER BY n DESC, dst_tx_id LIMIT 100;
+\end{verbatim}
+}
+
+\noindent Cypher equivalent:
+
+{\small
+\begin{verbatim}
+MATCH (t:Transaction)
+WITH t, COUNT { ()-[:FLOW_TO]->(t) } AS n
+WHERE n >= $min_degree
+RETURN t.tx_id, n ORDER BY n DESC, t.tx_id LIMIT 100
+\end{verbatim}
+}
+
+Centrality and community detection (Chapter~6) were not
+reproduced in SQL; they rely on graph algorithms outside the scope of this
+comparison.
+
+% --------------------------------------------------
+\section{Ensuring Equivalent Results}
+\label{sec:equivalence}
+
+A performance comparison is only meaningful if both systems process the
+same data and return the same rows. Correctness is therefore checked
+before any timing is reported.
+
+\subsection{Same input data}
+
+Both databases are populated from the same output of the validated
+preprocessing pipeline (Chapters~4 and~5):
+same temporal subset, same normalized labels and same feature order.
+Before benchmarking, the complete sets of transactions
+(\texttt{tx\_id}, classification, time step) and of directed relationships
+are compared between PostgreSQL and Neo4j, together with a deterministic
+sample of 200 feature vectors.
+
+\subsection{Same results}
+
+Every query uses an explicit \texttt{ORDER BY} on both sides, because
+Neo4j has no implicit result order. Results are normalized (identifiers
+and depths as integers, labels as text, sorted rows), serialized and
+hashed with SHA-256. A query cell is accepted only if PostgreSQL and
+Neo4j produce the same hash; mismatching cells are excluded from timing
+and reported as defects. During the integration review, the
+implementation was strengthened so that the result of every measured
+execution is hashed and checked, and execution errors are reported
+explicitly.
+
+\subsection{Path semantics}
+\label{sec:path-semantics}
+
+SQL recursive queries follow \emph{walks}, in which a transaction may be
+visited again, whereas the Cypher queries follow paths without repeated
+nodes. Table~\ref{tab:path-semantics} lists how these differences were
+neutralized.
+
+\begin{table}[H]
+\centering
+\caption{Semantic differences between SQL and Cypher and their handling}
+\label{tab:path-semantics}
+\begin{tabular}{p{6.5cm}p{7.5cm}}
+\toprule
+\textbf{Difference} & \textbf{Handling} \\
+\midrule
+SQL walks may repeat nodes; Cypher paths do not
+  & Reachability queries compare reachable sets and minimum depths,
+    which are identical (a shortest walk never repeats a node);
+    fixed-depth self-joins add explicit node-inequality conditions \\
+Cypher \texttt{*1..k} enumerates paths; SQL \texttt{UNION} deduplicates
+  per level & Same answer, different cost; discussed in
+    Chapter~\ref{ch:benchmarks} \\
+Result ordering & Explicit \texttt{ORDER BY} in both systems \\
+Duplicate rows & Duplicate-sensitive comparisons (\texttt{EXCEPT ALL} in
+  the synthetic checks, full-row hashes in the benchmark) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the real development subset, the cycle check found no transaction on a
+cycle of up to six hops: the subset is acyclic, so walks, relationship-unique
+paths and node-simple paths give the same reachable sets.
+
+% --------------------------------------------------
+\section{Validation on a Synthetic Graph}
+\label{sec:sql-synthetic}
+
+Before using real data, the SQL schema and queries were validated on the
+same synthetic fixture as the Cypher queries of the analytics workstream:
+16 transactions with negative identifiers (\texttt{-900001} to
+\texttt{-900016}) and 15 directed relationships. The fixture contains a
+fan-in/fan-out hub (\texttt{-900004}), a chain
+(\texttt{-900008} $\rightarrow$ \texttt{-900009} $\rightarrow$
+\texttt{-900010}) and two cycles, which test the path rules.
+
+The validation script loads the fixture into a disposable PostgreSQL 16
+container, executes every query and compares the result with the expected
+rows. Any failed check raises an error. All 15 checks passed
+(Figure~\ref{fig:sql-synthetic}), including:
+
+\begin{itemize}
+  \item constraints rejecting a duplicate edge, a self-loop, a missing
+        endpoint, an invalid label and a wrong feature count;
+  \item downstream tracing from \texttt{-900008} returning
+        \texttt{-900009} at depth 1 and \texttt{-900010} at depth 2, the
+        same result as the Cypher investigation query;
+  \item fan-in and fan-out at threshold 3 returning \texttt{-900004} with
+        degree 3 in both directions, as in Neo4j;
+  \item tracing inside a cycle terminating correctly and excluding the
+        starting transaction.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{sql-synthetic-checks.png}
+\caption{SQL validation on the shared synthetic graph (15/15 checks passed)}
+\label{fig:sql-synthetic}
+\end{figure}
+
+% --------------------------------------------------
+\section{Loading the Development Subset into PostgreSQL}
+\label{sec:pg-ingestion}
+
+PostgreSQL 16 runs as a second service in the project's Docker Compose
+configuration, bound to \texttt{127.0.0.1}, with credentials read from the
+local \texttt{.env} file. The server settings fixed for the benchmark are
+\texttt{shared\_buffers=1GB}, \texttt{work\_mem=64MB},
+\texttt{effective\_cache\_size=2GB} and \texttt{jit=off}, with a container
+limit of 2 CPUs and 3~GB of memory. The host port is configurable through
+\texttt{PG\_PORT}, because port 5432 was reserved on one team member's
+Windows machine.
+
+{\sloppy
+The loader \texttt{src/sql\_comparison/load\_postgres.py} does not
+reimplement preprocessing: it reuses the functions of the ingestion
+pipeline (\texttt{load\_elliptic\_data}, \texttt{normalize\_classifications},
+\texttt{select\_time\_step\_subset}, the validation functions and the
+record preparation). It then loads the records with PostgreSQL
+\texttt{COPY}, updates planner statistics with \texttt{ANALYZE}, verifies
+the counts and saves the measurements. Like the Neo4j runner, it refuses
+to load into non-empty tables unless explicitly asked to replace them
+(\texttt{--replace} empties only the two ChainTrace tables).
+\par}
+
+\begin{table}[H]
+\centering
+\caption{PostgreSQL ingestion of time steps 1--10 (Windows 11, Docker Desktop)}
+\label{tab:pg-ingestion}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Measure} & \textbf{Run 1} & \textbf{Run 2} \\
+\midrule
+Transactions (\texttt{COPY}) & 20.36 s & 23.58 s \\
+Relationships (\texttt{COPY}) & 1.28 s & 2.05 s \\
+\texttt{ANALYZE} & 0.43 s & 0.57 s \\
+\textbf{Total} & \textbf{22.07 s} & \textbf{26.19 s} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both runs loaded 58,097 transactions and 71,732 relationships, with
+524 illicit, 11,944 licit and 45,629 unknown transactions, identical to the
+dataset exploration and to the Neo4j ingestion. About 90\% of the loading
+time is spent on transactions because of the 165-value feature arrays; the
+\texttt{transactions} table occupies 97~MB and \texttt{tx\_flow} 9~MB.
+During the independent reproducibility review on an Apple Silicon
+machine, the same loader produced the same counts in 8.47~s; timings from
+different machines are not directly comparable.
+
+% --------------------------------------------------
+\section{Relational versus Graph Model}
+\label{sec:relational-vs-graph}
+
+\begin{table}[H]
+\centering
+\caption{Qualitative comparison of the two models for ChainTrace}
+\label{tab:relational-vs-graph}
+\begin{tabular}{p{3.4cm}p{5.3cm}p{5.3cm}}
+\toprule
+\textbf{Aspect} & \textbf{PostgreSQL} & \textbf{Neo4j} \\
+\midrule
+One-hop neighbours & B-tree index lookup on \texttt{tx\_flow} &
+  relationships followed directly from the node \\
+$k$-hop tracing & recursive CTE, or one self-join per hop &
+  variable-length pattern \texttt{*1..k} \\
+Readability & query grows with depth and path rules &
+  short, close to the investigation question \\
+Traversal direction & one index needed per direction &
+  both directions without extra index \\
+Global aggregates & mature hash aggregation &
+  every node visited; degrees cheap to read \\
+Integrity & PK, FK and CHECK enforced & uniqueness constraint
+  (existence and type constraints are Enterprise features) \\
+Bulk loading & \texttt{COPY} & batched \texttt{MERGE} through the driver \\
+Graph algorithms & not available natively & Graph Data Science library \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The relational model is entirely capable of representing and querying
+the transaction graph, but every traversal must be translated into joins
+or recursion, every traversal direction needs its own index, and path
+rules must be written explicitly. Chapter~\ref{ch:benchmarks} measures
+what these differences mean in practice on the ChainTrace workload.

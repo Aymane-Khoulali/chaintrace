@@ -1,4 +1,431 @@
 \chapter{Benchmark Methodology and Results}
+\label{ch:benchmarks}
 
-% TODO: Integrate reviewed project evidence and
-% the responsible team member's final contribution.
+This chapter presents the performance comparison between PostgreSQL and
+Neo4j on the ChainTrace workload. It describes the experimental protocol,
+the correctness gate applied before any timing, the measured results, the
+index experiment required by the project brief, and the limitations of the
+measurements. All numbers come from the recorded benchmark run
+\texttt{20261121T100450Z}; the raw data are stored in
+\texttt{benchmarks/results/} and summarized in
+\texttt{docs/benchmark-results.md}.
+
+% --------------------------------------------------
+\section{Research Questions}
+
+\begin{enumerate}
+  \item \textbf{Depth.} How does latency grow with the number of hops
+        $k$ ($1 \le k \le 6$) with Cypher variable-length patterns and SQL
+        recursive CTEs?
+  \item \textbf{Query family.} Which system is faster for lookups, local
+        traversals and global aggregations?
+  \item \textbf{Design choice.} What is the measured effect of the
+        incoming-flow index on relational traversal?
+  \item \textbf{Ingestion.} How long does each system take to load the
+        same data on the same machine?
+\end{enumerate}
+
+% --------------------------------------------------
+\section{Experimental Setup}
+
+\begin{table}[H]
+\centering
+\caption{Benchmark environment and protocol}
+\label{tab:bench-setup}
+\begin{tabular}{p{3.3cm}p{10.7cm}}
+\toprule
+\textbf{Item} & \textbf{Value} \\
+\midrule
+Machine & Windows 11 laptop, Docker Desktop (WSL~2) \\
+PostgreSQL & 16.16 (\texttt{postgres:16}); \texttt{shared\_buffers=1GB},
+  \texttt{work\_mem=64MB}, \texttt{jit=off}; 2 CPUs / 3~GB \\
+Neo4j & 2026.10.1 Community (\texttt{neo4j:2026.10.1}); default memory
+  settings \\
+Client & Python 3.12.10, psycopg 3.3, Neo4j driver 6.4; one long-lived
+  connection (PostgreSQL) and one long-lived session (Neo4j) \\
+Data & Elliptic time steps 1--10: 58,097 transactions, 71,732 directed
+  relationships, loaded into both systems \\
+Cache & warm cache only \\
+Repetitions & 3 warm-up executions discarded, then 10 measured executions
+  per system and query cell \\
+Statistic & median per cell, then median over the seeds of a group \\
+Depths & $k = 1, \ldots, 6$ \\
+Timeout & 60~s per query \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both containers were running during the measurements, and the two systems
+alternated query cell by query cell to avoid order effects. Keeping one
+connection and one session open avoids charging either system for a
+connection or session set-up on every query.
+
+\subsection{Seed transactions}
+
+Traversal queries start from 25 seed transactions, selected
+deterministically and saved in \texttt{benchmarks/seeds.json}:
+
+\begin{itemize}
+  \item 10 illicit transactions drawn at random (seed 42) among illicit
+        transactions with at least one relationship;
+  \item 5 transactions with the highest total degree (hubs);
+  \item 5 transactions with the largest downstream reach within six hops;
+  \item 5 transactions with the largest upstream reach within six hops.
+\end{itemize}
+
+The development subset is very sparse (about 1.2 relationships per
+transaction), so most random seeds have only one or two neighbours. The
+two ``deep'' groups were added so that the depth experiments return
+non-trivial result sets: their six-hop reach ranges from 220 to 718
+transactions downstream and from 734 to 1,046 transactions upstream.
+
+\subsection{Measured quantities}
+
+\begin{sloppypar}
+\begin{itemize}
+  \item \textbf{Client latency}, measured in Python with
+        \texttt{time.perf\_counter()} around query execution and the
+        retrieval of all rows. This is the main metric.
+  \item \textbf{Neo4j server time}, the sum of the
+        \texttt{result\_available\_after} and
+        \texttt{result\_consumed\_after} values reported by the driver
+        (1~ms resolution). It is reported separately because it excludes
+        most of the transfer and decoding cost, but it should not be
+        interpreted as pure engine execution time.
+  \item \textbf{Execution plans}, captured in separate runs with
+        \texttt{EXPLAIN (ANALYZE, BUFFERS)} for PostgreSQL and
+        \texttt{PROFILE} for Neo4j, so that profiling never adds overhead
+        to the timed executions.
+\end{itemize}
+\end{sloppypar}
+
+% --------------------------------------------------
+\section{Correctness Gate}
+
+Before any measurement, the benchmark script verifies that the two
+databases hold the same data, then compares the results of every query
+cell (Table~\ref{tab:bench-equivalence}).
+
+\begin{table}[H]
+\centering
+\caption{Equivalence checks performed before timing}
+\label{tab:bench-equivalence}
+\begin{tabular}{p{8.5cm}p{5.5cm}}
+\toprule
+\textbf{Check} & \textbf{Result} \\
+\midrule
+Transaction sets (identifier, label, time step) & identical
+  (58,097 = 58,097) \\
+Directed relationship sets & identical (71,732 = 71,732) \\
+Feature vectors (deterministic sample of 200) & identical \\
+Transactions on a cycle of up to 6 hops & 0 (acyclic subset) \\
+SQL and Cypher results (SHA-256 of normalized rows) & \textbf{431 / 431
+  cells identical} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the original campaign, the comparison used the result of each query
+cell. During the integration review, the implementation was strengthened
+to hash and compare the result of every measured execution and to report
+execution errors explicitly. An independent smoke test of the corrected
+implementation on a separate machine (Apple Silicon, macOS) compared
+33 query cells with three illicit seeds and $k \le 2$: all 33 cells and
+all 198 measured executions matched. This smoke test validates the
+implementation; it is not a full reproduction of the 431-cell campaign.
+
+% --------------------------------------------------
+\section{Results}
+
+Times are medians in milliseconds. ``Client'' includes network transfer
+and result decoding in Python; ``Neo4j server'' is the time reported by
+Neo4j.
+
+\subsection{Multi-hop tracing}
+
+Table~\ref{tab:bench-q06} and Figure~\ref{fig:bench-q06} show downstream
+tracing from the five deepest downstream seeds;
+Table~\ref{tab:bench-q05} and Figure~\ref{fig:bench-q05} show upstream
+tracing from the five deepest upstream seeds.
+
+\begin{table}[H]
+\centering
+\caption{Downstream tracing (Q06), five deepest seeds (median ms)}
+\label{tab:bench-q06}
+\begin{tabular}{rrrrr}
+\toprule
+$k$ & \textbf{Rows} & \textbf{PostgreSQL} & \textbf{Neo4j client} &
+  \textbf{Neo4j server} \\
+\midrule
+1 & 14  & 0.78 & 3.20  & 1.0 \\
+2 & 92  & 1.16 & 10.00 & 1.5 \\
+3 & 207 & 1.80 & 9.53  & 1.0 \\
+4 & 222 & 2.22 & 18.71 & 2.0 \\
+5 & 223 & 2.48 & 17.44 & 2.0 \\
+6 & 223 & 3.17 & 14.38 & 2.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{bench_q06_downstream_vs_k.png}
+\caption{Downstream tracing latency as a function of depth (log scale)}
+\label{fig:bench-q06}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Upstream tracing (Q05), five deepest seeds (median ms)}
+\label{tab:bench-q05}
+\begin{tabular}{rrrrr}
+\toprule
+$k$ & \textbf{Rows} & \textbf{PostgreSQL} & \textbf{Neo4j client} &
+  \textbf{Neo4j server} \\
+\midrule
+1 & 182 & 1.08 & 10.20 & 1.0 \\
+2 & 335 & 1.70 & 15.25 & 2.0 \\
+3 & 503 & 2.35 & 20.02 & 2.0 \\
+4 & 635 & 2.29 & 24.82 & 2.0 \\
+5 & 707 & 2.80 & 26.85 & 2.0 \\
+6 & 759 & 3.02 & 26.70 & 2.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{bench_q05_upstream_vs_k.png}
+\caption{Upstream tracing latency as a function of depth (log scale)}
+\label{fig:bench-q05}
+\end{figure}
+
+Over all 25 seeds, where most neighbourhoods contain one or two
+transactions, PostgreSQL stays between 0.8 and 1.0~ms and Neo4j between
+3 and 4~ms for every depth.
+
+\subsection{Lookups, one-hop traversals and fixed-depth self-joins}
+
+\begin{table}[H]
+\centering
+\caption{Lookups, one-hop traversals and self-joins, all 25 seeds (median ms)}
+\label{tab:bench-fixed}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Query} & \textbf{PostgreSQL} & \textbf{Neo4j client} &
+  \textbf{Neo4j server} & \textbf{Client $-$ server} \\
+\midrule
+Q01 lookup      & 0.77 & 2.75 & 1.0 & 1.75 \\
+Q02 incoming    & 0.80 & 3.55 & 1.0 & 2.55 \\
+Q03 outgoing    & 0.76 & 3.00 & 1.0 & 2.00 \\
+2-hop self-join & 0.82 & 3.39 & 1.0 & 2.39 \\
+3-hop self-join & 0.85 & 3.08 & 1.0 & 2.08 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{bench_fixed_queries.png}
+\caption{Lookups, one-hop traversals and fixed-depth self-joins}
+\label{fig:bench-fixed}
+\end{figure}
+
+\subsection{Fan-in and fan-out}
+
+\begin{table}[H]
+\centering
+\caption{Global fan-in and fan-out aggregation, \texttt{LIMIT 100} (median ms)}
+\label{tab:bench-fan}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Query} & \textbf{PostgreSQL} & \textbf{Neo4j client} &
+  \textbf{Neo4j server} \\
+\midrule
+Fan-in $\ge 5$   & 29.58 & 34.03 & 26.0 \\
+Fan-in $\ge 10$  & 22.47 & 32.64 & 25.5 \\
+Fan-in $\ge 20$  & 20.16 & 28.92 & 23.5 \\
+Fan-out $\ge 5$  & 20.84 & 37.70 & 29.0 \\
+Fan-out $\ge 10$ & 21.23 & 31.26 & 24.5 \\
+Fan-out $\ge 20$ & 20.84 & 28.74 & 25.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{bench_fan_in_out.png}
+\caption{Global fan-in and fan-out aggregation}
+\label{fig:bench-fan}
+\end{figure}
+
+\subsection{Experiment E1: effect of the incoming-flow index}
+\label{sec:e1}
+
+The project requires measuring the effect of at least one design choice.
+Experiment E1 measures upstream tracing (Q05) from five illicit seeds with
+and without \texttt{idx\_tx\_flow\_dst\_src}; the index is dropped,
+statistics are refreshed with \texttt{ANALYZE}, and the index is recreated
+at the end of the experiment.
+
+\begin{table}[H]
+\centering
+\caption{Experiment E1: PostgreSQL upstream tracing with and without the
+incoming-flow index}
+\label{tab:bench-e1}
+\small
+\begin{tabular}{rrrrrl}
+\toprule
+$k$ & \textbf{With index} & \textbf{Without} & \textbf{Slowdown} &
+  \textbf{Shared buffers} & \textbf{Plan (with $\rightarrow$ without)} \\
+\midrule
+1 & 0.70 ms & 8.81 ms & 12.5$\times$ & 20 $\rightarrow$ 1,946 &
+  Index Only Scan $\rightarrow$ Seq Scan \\
+3 & 0.74 ms & 9.53 ms & 12.9$\times$ & 56 $\rightarrow$ 4,268 &
+  Index Only Scan $\rightarrow$ Seq Scan \\
+6 & 0.74 ms & 9.71 ms & 13.1$\times$ & 56 $\rightarrow$ 4,268 &
+  Index Only Scan $\rightarrow$ Seq Scan \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{bench_e1_index.png}
+\caption{Experiment E1: upstream tracing with and without the incoming-flow index}
+\label{fig:bench-e1}
+\end{figure}
+
+Without the index, the anchor and every recursive step of upstream tracing
+become sequential scans of \texttt{tx\_flow}: latency increases by a factor
+of 12.5 to 13.1 and the number of shared buffers read increases by a factor
+of 76 at $k = 3$ and $k = 6$.
+
+\subsection{Ingestion}
+
+\begin{table}[H]
+\centering
+\caption{Ingestion of time steps 1--10 on the same machine}
+\label{tab:bench-ingestion}
+\begin{tabular}{llr}
+\toprule
+\textbf{System} & \textbf{Method} & \textbf{Time} \\
+\midrule
+PostgreSQL & \texttt{COPY}, constraints and index present & 22.1 s / 26.2 s \\
+Neo4j & batched \texttt{MERGE} through the Python driver & 48.2 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{bench_ingestion.png}
+\caption{Ingestion time on the same machine}
+\label{fig:bench-ingestion}
+\end{figure}
+
+% --------------------------------------------------
+\section{Interpretation}
+
+\paragraph{End-to-end latency favours PostgreSQL on this workload.}
+For every query family, the latency observed by the Python client is
+lower with PostgreSQL: about 0.8~ms against about 3~ms for small queries,
+and 1--3~ms against 10--27~ms for deep traversals returning hundreds of
+rows.
+
+\paragraph{A large part of the Neo4j client time is spent outside query
+execution.} The server time reported by Neo4j stays between 1 and 2~ms for
+every traversal, including upstream tracing at $k = 6$ from the deepest
+seeds (759 rows). The remaining client time, about 2~ms per query plus a
+part that grows with the number of rows, corresponds to Bolt transfer,
+record decoding in the Python driver and Docker networking on Windows.
+Because the reported server time is only an approximation of engine
+execution time, this observation indicates where the cost lies, but does
+not by itself establish that the Neo4j engine is faster or slower than
+PostgreSQL.
+
+\paragraph{Depth affects the two systems differently.} PostgreSQL latency
+grows steadily with $k$ (0.8 to 3.2~ms downstream, 1.1 to 3.0~ms
+upstream), because each recursion level performs new index lookups. The
+Neo4j server time remains almost flat (1 to 2~ms), which is consistent with
+relationships being followed directly from each node. With a graph this
+sparse, where at most 1,046 transactions are reached in six hops, the
+difference remains within a few milliseconds.
+
+\paragraph{Global aggregations are close.} Fan-in and fan-out scan the
+whole edge set in both systems. PostgreSQL (20--30~ms) and the Neo4j server
+time (23--29~ms) are similar; PostgreSQL is faster end to end because it
+returns the 100 result rows faster.
+
+\paragraph{Indexes are essential for relational traversal.} Experiment E1
+shows that, without the incoming-flow index, upstream tracing becomes an
+order of magnitude slower. In PostgreSQL, each traversal direction needs
+its own index; in Neo4j, relationships can be followed in both directions
+without an additional index.
+
+\paragraph{Query readability.} Cypher expresses ``every transaction within
+$k$ hops'' with one variable-length pattern, whereas SQL requires a
+recursive CTE, or one join per hop for fixed depths, plus explicit
+conditions to reproduce the path rules.
+
+\paragraph{Ingestion compares methods as much as engines.} \texttt{COPY}
+loaded the subset about twice as fast as the batched \texttt{MERGE}
+pipeline. \texttt{MERGE} checks for existing nodes and relationships to
+make repeated runs idempotent, whereas \texttt{COPY} relies on constraints
+and refuses duplicates.
+
+\paragraph{Conclusion.} For the development subset and bounded
+investigation queries, a well-indexed PostgreSQL schema gave lower
+end-to-end latency than Neo4j accessed from Python, while Neo4j offered
+much simpler traversal queries and a server time that remained almost
+constant with depth. Neo4j's advantages would be expected to matter more
+on denser graphs, deeper or unbounded traversals and path-oriented
+questions, which this sparse and acyclic subset does not exercise.
+PostgreSQL remains strong for lookups, set-based aggregation and bulk
+loading. These results describe this workload and environment; they are
+not a general ranking of the two databases.
+
+% --------------------------------------------------
+\section{Limitations}
+
+\begin{itemize}
+  \item A single Windows laptop with Docker Desktop was used; results are
+        relative to this environment, and timings from other machines
+        (such as the independent macOS validation) are not controlled
+        comparisons.
+  \item Both containers ran at the same time; PostgreSQL used the
+        benchmark configuration while Neo4j used its default memory
+        settings, so the comparison is not perfectly hardware-fair.
+  \item The Neo4j server time has a 1~ms resolution and is not a pure
+        measure of engine execution time.
+  \item Client latency includes the cost of the Python drivers, which is
+        higher for the Neo4j driver.
+  \item Only the development subset (time steps 1--10) was measured; it is
+        sparse and acyclic, which favours index-based relational
+        traversal.
+  \item Each ``deep'' group contains five seeds; other seeds may behave
+        differently.
+  \item Only warm-cache measurements were performed.
+  \item The ingestion comparison uses two different loading methods.
+\end{itemize}
+
+% --------------------------------------------------
+\section{Reproducibility}
+
+With the Elliptic files in \texttt{data/raw/elliptic/} and both services
+running, the complete comparison is reproduced with:
+
+{\small
+\begin{verbatim}
+docker compose up -d postgres neo4j
+python -m src.ingestion.run_ingestion                 # Neo4j
+python -m src.sql_comparison.load_postgres --replace  # PostgreSQL
+python -m src.sql_comparison.benchmark --max-k 6
+python -m src.sql_comparison.plot_benchmark --neo4j-load 48.189
+\end{verbatim}
+}
+
+The benchmark writes the selected seeds (\texttt{benchmarks/seeds.json}),
+the raw per-execution measurements, the summary, the execution plans
+(\texttt{benchmarks/results/plans/}) and the figures
+(\texttt{docs/figures/bench\_*.png}).
