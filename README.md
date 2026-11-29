@@ -8,6 +8,8 @@ Supervised by **Professor Anas Knari** · Université Internationale de Rabat ·
 
 ChainTrace turns the Elliptic Bitcoin dataset into a directed graph you can explore in Neo4j. Follow transactions across multiple hops, find where flows converge or branch, and see how equivalent queries behave on the same data in PostgreSQL.
 
+**[Final report (PDF)](report/Final%20Report/ChainTrace%20Report.pdf)** · **[Defense slides (PowerPoint)](presentation/ChainTrace%20Presentation.pptx)**
+
 [Live demo runbook](docs/ChainTrace_Live_Demo_Runbook.md) · [Quick start](#quick-start) · [Benchmark results](#neo4j-vs-postgresql) · [Technical report sources](report/main.tex)
 
 ## What ChainTrace shows
