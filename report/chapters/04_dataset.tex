@@ -1,4 +1,397 @@
 \chapter{Elliptic Dataset and Preprocessing}
+\label{chap:dataset}
 
-% TODO: Integrate reviewed project evidence and
-% the responsible team member's final contribution.
+\section{Dataset Source and Research Context}
+
+ChainTrace uses the Elliptic Bitcoin Transaction
+Dataset, an anonymized transaction network
+introduced for anti-money-laundering research
+\citep{weber2019elliptic}.
+
+The dataset provides transaction identifiers,
+classification labels, temporal information,
+anonymized numerical attributes, and directed
+relationships between transactions.
+
+The dataset source is available at:
+
+\begin{center}
+\url{https://www.kaggle.com/datasets/ellipticco/elliptic-data-set}
+\end{center}
+
+The source documentation identifies the dataset
+license as Creative Commons Attribution-NonCommercial-
+NoDerivatives 4.0 International.
+
+ChainTrace uses the dataset for academic research.
+The original and processed CSV datasets are excluded
+from the public project repository.
+
+Contributors obtain their copies from the dataset
+provider and should consult the source terms
+before redistribution.
+
+\section{Source Data Structure}
+
+The dataset consists of three CSV files:
+
+\begin{description}
+\item[\texttt{elliptic\_txs\_classes.csv}]
+Associates transaction identifiers with known
+or unknown classification labels.
+
+\item[\texttt{elliptic\_txs\_features.csv}]
+Provides transaction identifiers, temporal
+steps, and anonymized numerical attributes.
+
+\item[\texttt{elliptic\_txs\_edgelist.csv}]
+Defines directed relationships between
+transaction identifiers.
+\end{description}
+
+The original dataset contains 203,769
+transactions, 234,355 directed relationships,
+and 49 temporal steps.
+
+Each transaction has 165 anonymized numerical
+features. The temporal step is stored separately
+during preprocessing.
+
+\begin{table}[htbp]
+\centering
+\caption{Complete Elliptic dataset dimensions}
+\label{tab:elliptic-source}
+\begin{tabular}{lr}
+\toprule
+Characteristic & Value \\
+\midrule
+Transactions & 203,769 \\
+Directed relationships & 234,355 \\
+Temporal steps & 49 \\
+Numerical features per transaction & 165 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The numerical attributes are anonymized.
+Their individual values must not be interpreted
+as verified Bitcoin transfer amounts,
+wallet addresses, or real-world identities.
+
+\section{Classification Distribution}
+
+The source dataset defines three categories:
+licit, illicit, and unknown.
+
+Source classifications are normalized
+as follows:
+
+\begin{table}[htbp]
+\centering
+\caption{Transaction classification normalization}
+\label{tab:class-mapping}
+\begin{tabular}{ll}
+\toprule
+Source classification & Stored classification \\
+\midrule
+\texttt{1} & \texttt{illicit} \\
+\texttt{2} & \texttt{licit} \\
+\texttt{unknown} & \texttt{unknown} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The full classification distribution is
+shown in Table~\ref{tab:full-classes}.
+
+\begin{table}[htbp]
+\centering
+\caption{Classification distribution in the complete dataset}
+\label{tab:full-classes}
+\begin{tabular}{lrr}
+\toprule
+Classification & Transactions & Percentage \\
+\midrule
+Unknown & 157,205 & 77.15\% \\
+Licit & 42,019 & 20.62\% \\
+Illicit & 4,545 & 2.23\% \\
+\midrule
+Total & 203,769 & 100.00\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Most transactions are not assigned
+a known classification.
+
+An unknown label does not mean that a
+transaction is legitimate or criminal.
+
+Among labeled transactions, the licit
+population is substantially larger than
+the illicit population.
+
+This imbalance limits conclusions based
+on classification frequency alone.
+
+\section{Data Quality Assessment}
+
+The original source records were examined
+for structural and referential consistency.
+
+The implemented checks covered:
+
+\begin{itemize}
+\item Missing transaction identifiers.
+\item Missing classification values.
+\item Duplicate transaction identifiers.
+\item Unexpected classification labels.
+\item Missing relationship endpoints.
+\item Duplicate directed relationships.
+\item Relationship self-loops.
+\item References to unknown source identifiers.
+\item Missing or non-finite numerical values.
+\item Feature-column ordering and completeness.
+\end{itemize}
+
+The documented source validation found no
+missing identifiers, duplicate transaction
+identifiers, duplicate directed edges,
+invalid endpoint references, or self-loops.
+
+No missing-value imputation or duplicate-edge
+removal was required for the validated records.
+
+These findings establish structural integrity
+under the implemented checks. They do not
+establish that every anonymized numerical
+value has a known economic interpretation.
+
+\section{Numerical Feature Exploration}
+
+The features file contains 165 numerical
+attributes per transaction.
+
+The documented observed numerical values
+range approximately from $-13.09$ to $289.20$.
+
+Some features have relatively large absolute
+values; for example, the exploration recorded
+maximum absolute values of approximately
+269.70 for feature 35 and 265.26 for feature 14.
+
+Such values were not automatically discarded,
+because the features are anonymized and their
+individual semantic meaning is unavailable.
+
+\subsection{Memory-Aware Exploration}
+
+The exploratory pipeline used
+\texttt{float32} representations for
+numerical features.
+
+Transaction identifiers were represented
+using \texttt{int64}, while temporal steps
+used \texttt{int16} in the optimized
+exploratory DataFrame.
+
+The documented optimized features DataFrame
+occupied approximately 130.20 MB.
+
+These choices supported data exploration
+under student-hardware constraints without
+modifying the original source CSV files.
+
+\section{Temporal Exploration}
+
+The dataset spans 49 ordered temporal steps.
+
+The complete-dataset exploration recorded
+an average of approximately 4,158.55
+transactions per step.
+
+The most active step was step 1, with
+7,880 transactions, while step 27 contained
+1,089 transactions.
+
+Figure~\ref{fig:transaction-activity}
+illustrates variation across temporal steps.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[
+    width=0.90\textwidth,
+    height=7cm,
+    keepaspectratio
+]{transaction_activity_by_time_step.png}
+\caption{Transaction activity across Elliptic time steps.
+Source: ChainTrace dataset exploration.}
+\label{fig:transaction-activity}
+\end{figure}
+
+The recorded highest absolute illicit
+transaction count was 342 at step 32.
+
+The highest illicit share among labeled
+transactions was approximately 35.97\%
+at step 13.
+
+These observations use different denominators.
+They do not establish a causal explanation
+for temporal changes in illicit activity.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[
+    width=0.90\textwidth,
+    height=7cm,
+    keepaspectratio
+]{illicit_activity_over_time.png}
+\caption{Documented illicit-transaction activity
+across temporal steps.}
+\label{fig:illicit-activity}
+\end{figure}
+
+\section{Development Subset Selection}
+
+The implemented development subset selects
+temporal steps 1 through 10.
+
+This choice makes ingestion, verification,
+graph investigation, and database comparison
+practical within the available hardware
+and development environment.
+
+Only relationships whose endpoints both
+belong to the selected transaction
+population are retained.
+
+\begin{table}[htbp]
+\centering
+\caption{Full dataset and validated development subset}
+\label{tab:dataset-subset}
+\begin{tabular}{lrr}
+\toprule
+Metric & Full dataset & Development subset \\
+\midrule
+Temporal steps & 49 & 10 \\
+Transactions & 203,769 & 58,097 \\
+Directed relationships & 234,355 & 71,732 \\
+Illicit transactions & 4,545 & 524 \\
+Licit transactions & 42,019 & 11,944 \\
+Unknown transactions & 157,205 & 45,629 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The development subset contains approximately
+28.51\% of the source transactions and
+30.61\% of the directed relationships.
+
+Its 58,097 transactions comprise:
+
+\begin{itemize}
+\item 524 illicit transactions;
+\item 11,944 licit transactions;
+\item 45,629 unknown transactions.
+\end{itemize}
+
+Illicit transactions account for approximately
+4.20\% of labeled transactions in the subset,
+compared with approximately 9.76\% among
+labeled transactions in the complete dataset.
+
+Consequently, the temporal subset must not
+be treated as statistically representative
+of the full dataset.
+
+The primary reported Neo4j investigations
+and PostgreSQL comparison use the validated
+development population.
+
+\section{Implemented Preprocessing Pipeline}
+
+The preprocessing implementation is
+organized under \texttt{src/ingestion/}.
+
+It follows these stages:
+
+\begin{enumerate}
+\item Preserve the original source CSV files.
+\item Load and validate identifiers, features,
+classifications, and directed relationships.
+\item Normalize classification values.
+\item Select the required temporal subset.
+\item Construct transaction records containing
+identifier, label, temporal step, and features.
+\item Preserve directed edge-list relationships.
+\item Validate endpoint integrity and record counts.
+\item Prepare records for parameterized Neo4j ingestion.
+\end{enumerate}
+
+Prepared transaction records use:
+
+\begin{verbatim}
+{
+  tx_id,
+  classification,
+  time_step,
+  features
+}
+\end{verbatim}
+
+The feature array preserves the original
+ordering of all 165 numerical attributes.
+
+The preprocessing implementation includes
+a regression test that checks feature
+ordering when input columns are rearranged.
+
+Invalid records cause validation errors
+rather than being silently discarded.
+
+\section{Reproducibility and Limitations}
+
+The source exploration notebook,
+data dictionary, preprocessing modules,
+and validation tests are maintained in
+the version-controlled repository.
+
+Relevant resources include:
+
+\begin{verbatim}
+notebooks/01_elliptic_exploration.ipynb
+docs/data_dictionary.md
+docs/dataset-exploration.md
+src/ingestion/preprocess.py
+src/ingestion/validate.py
+tests/test_preprocessing.py
+\end{verbatim}
+
+The main limitations are the anonymized
+feature semantics, high proportion of unknown
+classification labels, and reduced temporal
+coverage of the development subset.
+
+A structurally valid graph does not
+independently establish the legality of
+a transaction or identify its owner.
+
+\section{Chapter Summary}
+
+The Elliptic source dataset passed the
+documented structural and referential
+integrity checks.
+
+A time-step 1--10 development subset was
+selected, prepared, and validated for
+Neo4j ingestion and relational comparison.
+
+The resulting data preserves transaction
+identity, classification, temporal
+information, numerical feature order,
+and source relationship direction.
+
+The next chapter describes the graph model,
+ingestion implementation, and independent
+verification results.

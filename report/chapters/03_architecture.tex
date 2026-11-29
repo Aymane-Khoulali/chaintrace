@@ -81,6 +81,8 @@ of distribution, consistency, replication,
 and CAP-related architectural trade-offs.
 These topics are examined in Chapter~9.
 
+\input{chapters/03_workload_table}
+
 \section{Architecture Overview}
 
 ChainTrace uses a local, non-clustered
@@ -421,6 +423,52 @@ to be universally faster.
 
 The accepted decision is documented
 in ADR-001.
+
+\subsection{Comparison with Other NoSQL Database Models}
+
+The choice of Neo4j was also evaluated against
+other NoSQL data models.
+
+\begin{description}
+
+\item[Document databases.]
+MongoDB could store individual transaction records
+and their attributes efficiently. However, the
+project's primary workload involves directed
+multi-hop relationships. Representing these
+connections through references or embedded
+documents would introduce additional modeling
+and traversal considerations.
+
+\item[Key-value databases.]
+Redis could provide efficient identifier lookups
+and support cached adjacency lists. However,
+the selected architecture requires graph-oriented
+pattern matching and structural analysis, which
+would require additional application logic or
+specialized capabilities outside a basic
+key-value representation.
+
+\item[Wide-column databases.]
+Cassandra could support large-scale transaction
+storage and predefined partition-based access
+patterns. Irregular graph traversal across
+multiple transactions would require additional
+data modeling and application-level processing.
+
+\end{description}
+
+Neo4j was selected because its property-graph
+model directly represents transactions as nodes
+and source relationships as directed edges.
+Cypher supports expressive investigation queries,
+while the graph analytics ecosystem supports
+centrality and community detection.
+
+These are architectural comparisons, not
+experimental performance measurements.
+Only Neo4j and PostgreSQL were compared using
+the recorded database benchmark.
 
 \section{Validation and Reproducibility}
 

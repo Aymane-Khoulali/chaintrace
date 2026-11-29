@@ -1,0 +1,89 @@
+% ChainTrace operational workload specification.
+% Frequencies and latency targets are proposed requirements,
+% not measurements from the benchmark campaign.
+
+\subsection{Operational Workload Catalogue}
+\label{sec:workload-catalogue}
+
+The twelve query identifiers follow the original project
+requirements in \texttt{docs/requirements.md}.
+Expected frequencies describe anticipated academic prototype
+usage rather than production access logs. Latency targets
+are proposed engineering requirements, not measured results.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Interactive and investigative workload}
+\label{tab:workload-interactive}
+\begin{tabular}{p{1cm}p{5.3cm}p{3cm}p{3.2cm}}
+\toprule
+ID & Operation & Expected frequency & Latency target \\
+\midrule
+Q01 & Find transaction by identifier
+& High; interactive read & Under 1 second \\
+Q02 & Retrieve incoming transactions
+& High; interactive read & Under 1 second \\
+Q03 & Retrieve outgoing transactions
+& High; interactive read & Under 1 second \\
+Q04 & Find transactions within a bounded number
+of hops of an illicit transaction
+& High; investigation & Under 5 seconds \\
+Q05 & Trace upstream relationships within
+a bounded number of hops
+& Medium; investigation & Under 5 seconds \\
+Q06 & Trace downstream relationships within
+a bounded number of hops
+& Medium; investigation & Under 5 seconds \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Structural and analytical workload}
+\label{tab:workload-analytical}
+\begin{tabular}{p{1cm}p{5.3cm}p{3cm}p{3.2cm}}
+\toprule
+ID & Operation & Expected frequency & Latency target \\
+\midrule
+Q07 & Identify high fan-in transactions
+& Medium; analysis & Under 5 seconds \\
+Q08 & Identify high fan-out transactions
+& Medium; analysis & Under 5 seconds \\
+Q09 & Detect transaction chains
+& Medium; investigation & Under 5 seconds \\
+Q10 & Calculate degree centrality
+& Low; analytical batch & Under 60 seconds \\
+Q11 & Calculate sampled betweenness centrality
+& Low; analytical batch & Under 60 seconds \\
+Q12 & Detect transaction communities using
+Leiden or Louvain
+& Low; analytical batch & Under 60 seconds \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Workload assumptions.}
+
+The proposed targets assume the validated development
+subset of 58,097 transactions and 71,732 directed
+relationships.
+
+Traversal depth, starting transaction, result size,
+index configuration, caching, algorithm parameters,
+and hardware resources affect response times.
+
+Not every operation in this catalogue was included
+in the recorded SQL/Cypher benchmark campaign.
+The database comparison evaluates selected equivalent
+queries, while graph analytics are documented
+separately.
+
+SQL/Cypher correctness checks and execution-plan
+inspections are evaluation procedures rather than
+additional numbered operations.
+
+The experimentally observed performance results
+and methodological limitations appear in Chapter~8.

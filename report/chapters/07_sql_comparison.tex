@@ -9,7 +9,7 @@ Performance measurements are presented in Chapter~\ref{ch:benchmarks}.
 
 The goal of this workstream is not to replace Neo4j, but to answer the
 project requirement of comparing graph traversals with equivalent SQL
-queries (FR-11, Q14) under controlled and verifiable conditions.
+queries under controlled and verifiable conditions.
 
 % --------------------------------------------------
 \section{Relational Model}
@@ -247,10 +247,11 @@ RETURN DISTINCT d.tx_id ORDER BY d.tx_id
 }
 
 The SQL text grows with the depth, which must be known when the query is
-written, while the Cypher version changes a single pattern. The explicit
-inequalities are needed to reproduce the node-simple path rule used on
-the Cypher side; without them, a SQL walk can return to its starting
-transaction around a cycle (Section~\ref{sec:path-semantics}).
+written, while the Cypher version changes a single pattern. The explicit inequalities enforce node-simple paths in this fixed-depth
+comparison. Cypher ordinarily enforces relationship uniqueness within a
+matched path, not node uniqueness; without the inequalities, either
+query language may revisit a transaction around a cycle
+(Section~\ref{sec:path-semantics}).
 
 \subsection{Fan-in and fan-out (Q07, Q08)}
 
@@ -314,10 +315,13 @@ explicitly.
 \subsection{Path semantics}
 \label{sec:path-semantics}
 
-SQL recursive queries follow \emph{walks}, in which a transaction may be
-visited again, whereas the Cypher queries follow paths without repeated
-nodes. Table~\ref{tab:path-semantics} lists how these differences were
-neutralized.
+SQL recursive queries can follow \emph{walks}, in which a transaction may
+be visited again. Cypher variable-length patterns ordinarily prevent
+reusing a relationship within the same matched path but do not, by
+default, prohibit revisiting a node. Explicit node inequalities are used
+where the comparison requires node-simple paths.
+Table~\ref{tab:path-semantics} describes how the relevant differences
+were handled.
 
 \begin{table}[H]
 \centering
@@ -327,7 +331,7 @@ neutralized.
 \toprule
 \textbf{Difference} & \textbf{Handling} \\
 \midrule
-SQL walks may repeat nodes; Cypher paths do not
+SQL walks may repeat nodes; Cypher normally restricts repeated relationships
   & Reachability queries compare reachable sets and minimum depths,
     which are identical (a shortest walk never repeats a node);
     fixed-depth self-joins add explicit node-inequality conditions \\
@@ -341,9 +345,11 @@ Duplicate rows & Duplicate-sensitive comparisons (\texttt{EXCEPT ALL} in
 \end{tabular}
 \end{table}
 
-On the real development subset, the cycle check found no transaction on a
-cycle of up to six hops: the subset is acyclic, so walks, relationship-unique
-paths and node-simple paths give the same reachable sets.
+On the real development subset, the implemented cycle check found no
+transaction on a cycle of up to six hops. This finding is limited to the
+checked path lengths and does not establish that the entire subset is
+acyclic. The recorded SQL/Cypher result-equivalence checks provide the
+direct evidence of agreement for the tested queries.
 
 % --------------------------------------------------
 \section{Validation on a Synthetic Graph}

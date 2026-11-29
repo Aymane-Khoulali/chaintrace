@@ -1,4 +1,359 @@
 \chapter{Discussion, Limitations, and Conclusion}
+\label{chap:conclusion}
 
-% TODO: Integrate reviewed project evidence and
-% the responsible team member's final contribution.
+\section{Overview}
+
+ChainTrace investigated how a property graph database
+can support the analysis of Bitcoin transaction
+relationships. The project implemented a transaction-centric
+Neo4j graph, reproducible preprocessing and ingestion
+procedures, structural graph investigations, and a
+PostgreSQL relational comparison.
+
+The objective was not to identify criminal individuals
+or establish that graph databases are universally faster
+than relational databases. Instead, the project examined
+the suitability, correctness, and practical limitations
+of different approaches to transaction-network analysis.
+
+\section{Summary of Achievements}
+
+\subsection{Validated Transaction Graph}
+
+The implemented development subset contains
+58,097 transaction nodes and 71,732 directed
+\texttt{FLOW\_TO} relationships.
+
+It covers temporal steps 1--10 of the Elliptic dataset,
+including 524 illicit, 11,944 licit, and
+45,629 unknown transactions.
+
+The graph preserves source transaction identifiers,
+relationship direction, temporal information,
+classification labels, and 165 anonymized numerical
+features per transaction.
+
+A uniqueness constraint on
+\texttt{Transaction.tx\_id} supports transaction
+identity and indexed lookup.
+
+\subsection{Transaction Investigations}
+
+ChainTrace supports bounded upstream and downstream
+traversals, transaction-chain exploration, and
+fan-in and fan-out investigations.
+
+A validated two-hop directed path connects
+transactions \texttt{34507328}, \texttt{16134},
+and \texttt{43478842}.
+
+Their respective classifications are
+\texttt{unknown}, \texttt{unknown}, and \texttt{licit}.
+
+A separate investigation identified reachable
+transactions within two hops of an illicit
+transaction with identifier \texttt{3205536}.
+The demonstrated query returned 16 distinct
+reachable transactions, using relationships
+in either direction.
+
+This second result describes an undirected
+structural neighborhood and should not be
+interpreted as a directed flow of funds.
+
+The observed graph also includes a transaction
+with 284 distinct incoming neighbors and another
+with 288 distinct outgoing neighbors.
+
+These measurements illustrate the usefulness
+of graph queries for identifying connectivity
+patterns that warrant further examination.
+
+\subsection{Graph Analytics}
+
+The project explored degree-based structural
+measures, sampled betweenness centrality,
+and graph community detection.
+
+In the documented community-detection experiment,
+Leiden identified 198 communities while Louvain
+identified 163.
+
+The reported adjusted Rand index was approximately
+0.686, indicating substantial but non-identical
+agreement between the resulting partitions.
+
+Community membership and centrality values are
+structural indicators. They do not independently
+establish the legal status of transactions or
+the identity of real-world participants.
+
+\subsection{Relational Comparison and Correctness}
+
+A PostgreSQL implementation was constructed from
+the same validated transaction data.
+
+Correctness checks preceded performance comparisons.
+The original benchmark campaign recorded agreement
+across 431 comparison cells.
+
+A separate independent local smoke test checked
+33 comparison cells across 198 query executions
+and observed no result mismatches.
+
+These two validation campaigns should not be
+treated as equivalent in coverage.
+
+\subsection{Performance and Indexing}
+
+In the documented benchmark environment,
+PostgreSQL exhibited lower end-to-end client
+latency than Neo4j for the selected investigated
+query workloads.
+
+For example, the recorded PostgreSQL median
+for the six-hop upstream experiment was
+approximately 3.02 milliseconds, compared
+with approximately 26.70 milliseconds for the
+corresponding Neo4j client measurement.
+
+These observations depend on the hardware,
+dataset, query semantics, memory settings,
+driver overhead, and benchmark methodology.
+
+They do not establish universal superiority
+of either database technology.
+
+A separate PostgreSQL index experiment
+demonstrated approximately 12.5--13.1 times
+higher latency for selected upstream
+investigations after removing an incoming-flow
+index.
+
+Neo4j query profiling separately confirmed
+a \texttt{NodeUniqueIndexSeek} operator for
+a transaction-identifier lookup.
+
+These results demonstrate the importance of
+indexing and execution-plan inspection,
+without confusing PostgreSQL and Neo4j
+experiments.
+
+\section{Discussion of Design Choices}
+
+\subsection{Transaction-Centric Graph Model}
+
+The graph uses
+\texttt{(:Transaction)-[:FLOW\_TO]->(:Transaction)}
+as its principal pattern.
+
+This design follows the structure of the
+available Elliptic records.
+
+A transaction-centric representation makes
+relationship direction explicit, supports
+bounded path queries, and provides a natural
+input to graph algorithms.
+
+An address-centric model was not adopted
+because the available anonymized dataset
+does not supply sufficiently verified wallet
+ownership information.
+
+Introducing unsupported wallet or actor
+entities would risk creating misleading
+relationships and conclusions.
+
+\subsection{Neo4j and PostgreSQL}
+
+Neo4j provides a direct language for expressing
+path patterns and enables graph-oriented
+analytical workflows.
+
+PostgreSQL provides indexed relational lookup,
+efficient bulk loading, and recursive SQL
+capabilities for graph-like traversals.
+
+The experiments show that a graph-oriented
+data model can be appropriate even when a
+well-indexed relational baseline performs
+better on selected latency measurements.
+
+Technology selection should therefore reflect
+the intended queries, data model, analytical
+requirements, and operational constraints.
+
+\section{Limitations}
+
+The main limitations of ChainTrace are:
+
+\begin{itemize}
+    \item The implemented experiments primarily
+    use temporal steps 1--10 rather than the
+    entire Elliptic dataset.
+
+    \item Many transactions have an unknown
+    classification, limiting direct interpretation
+    of observed network structure.
+
+    \item The 165 numerical features are
+    anonymized and must not be interpreted
+    as verified wallet identities, transferred
+    values, or real-world ownership attributes.
+
+    \item Graph connectivity, degree centrality,
+    betweenness, and community assignment
+    do not constitute proof of criminal activity.
+
+    \item Sampled betweenness is an approximation,
+    and community results depend on the
+    selected algorithm and configuration.
+
+    \item Benchmark results are specific to
+    the tested workloads and environment.
+    Differences in database configuration and
+    client overhead limit broader conclusions.
+
+    \item The current deployment is standalone.
+    It does not implement database replication,
+    graph sharding, or distributed failure recovery.
+
+    \item The application does not provide
+    validated real-time blockchain monitoring
+    or production investigation workflows.
+\end{itemize}
+
+\section{Lessons Learned}
+
+Several lessons emerged from the implementation.
+
+First, graph-model design must begin with
+the source data and intended queries rather
+than with arbitrary node or relationship types.
+
+Second, data validation is essential before
+interpreting query output or comparing performance.
+
+Third, semantically equivalent SQL and Cypher
+queries must be checked for correctness before
+their execution times are compared.
+
+Fourth, database indexes and query execution
+plans materially influence measured performance.
+
+Finally, reproducibility requires explicit
+documentation of dataset subsets, preprocessing
+decisions, experimental environments, and
+limitations.
+
+\section{Team Contributions}
+
+ChainTrace was developed by four team members
+with complementary responsibilities.
+
+\begin{description}
+    \item[Aymane Khoulali:]
+    Project coordination, requirements,
+    system architecture, integration,
+    independent validation, and final
+    technical documentation.
+
+    \item[Ghizlane Chahid:]
+    Elliptic dataset exploration,
+    preprocessing decisions, Neo4j
+    ingestion, and data-integrity evidence.
+
+    \item[Mohamed Raiss:]
+    Cypher graph investigations,
+    structural analyses, centrality,
+    community detection, and interpretation
+    of analytical results.
+
+    \item[Aya Cheqri:]
+    PostgreSQL relational implementation,
+    SQL/Cypher correctness comparisons,
+    benchmarking, execution-plan analysis,
+    and performance interpretation.
+\end{description}
+
+These contributions describe principal
+workstream ownership. All members remain
+responsible for understanding the complete
+project and participating in its defense.
+
+\section{Development Timeline}
+
+The project followed the following logical phases:
+
+\begin{enumerate}
+    \item Requirements analysis and technology
+    selection.
+
+    \item Dataset exploration and selection
+    of a reproducible temporal subset.
+
+    \item Graph schema design, constraint
+    selection, and architectural decisions.
+
+    \item Neo4j and PostgreSQL ingestion
+    with integrity verification.
+
+    \item Cypher investigation and
+    graph-analytics implementation.
+
+    \item SQL/Cypher result-equivalence
+    validation and performance experiments.
+
+    \item Independent verification, reporting,
+    and preparation of the live demonstration.
+\end{enumerate}
+
+This sequence describes development phases,
+not exact calendar dates. Detailed dated
+milestones can be reconstructed from the
+project's version-control history.
+
+\section{Future Work}
+
+Potential extensions include evaluating
+additional temporal steps, improving
+investigative visualization, exploring
+carefully justified indexing strategies,
+and studying behavior on larger graph
+subsets.
+
+Further work could also examine interactive
+query services, stronger automated regression
+tests, database recovery procedures, and
+replicated architectures where supported.
+
+A production-oriented application would
+require substantially stronger security,
+monitoring, data governance, and
+investigative validation.
+
+\section{Conclusion}
+
+ChainTrace demonstrates a reproducible
+approach to modeling and investigating
+an anonymized Bitcoin transaction network.
+
+The project combines validated Neo4j graph
+storage, directed relationship traversal,
+structural graph analysis, and transparent
+comparison with PostgreSQL.
+
+Its results support the usefulness of a
+transaction-centric graph representation
+while emphasizing that database choice
+must be justified through correct query
+semantics and measured evidence.
+
+The principal contribution is therefore
+not a claim that graph databases are
+always faster or that structural patterns
+prove illicit behavior. It is a tested
+methodology for representing, analyzing,
+and evaluating transaction relationships
+with clear technical and interpretive
+limitations.

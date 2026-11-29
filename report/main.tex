@@ -3,7 +3,6 @@
 % --------------------------------------------------
 % Encoding and typography
 % --------------------------------------------------
-
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
@@ -12,19 +11,13 @@
 % --------------------------------------------------
 % Page layout
 % --------------------------------------------------
-
-\usepackage[
-  a4paper,
-  margin=2.5cm
-]{geometry}
-
+\usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{setspace}
 \onehalfspacing
 
 % --------------------------------------------------
 % Mathematics, figures, tables
 % --------------------------------------------------
-
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -33,13 +26,11 @@
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{tikz}
-
 \usetikzlibrary{arrows.meta,positioning}
 
 % --------------------------------------------------
 % References and links
 % --------------------------------------------------
-
 \usepackage[numbers]{natbib}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
@@ -47,125 +38,78 @@
 % --------------------------------------------------
 % Project settings
 % --------------------------------------------------
-
 \graphicspath{{figures/}{../docs/figures/}}
-
 \setcounter{secnumdepth}{3}
 \setcounter{tocdepth}{2}
 
 \begin{document}
 
 % ==================================================
-% TITLE PAGE
+% TITLE PAGE — UIR BRANDING ONLY
 % ==================================================
-
 \begin{titlepage}
 \thispagestyle{empty}
-
 \begin{center}
 
-% University and laboratory branding
-
+% Both logos supplied by the project team
 \begin{minipage}[c]{0.48\textwidth}
   \centering
-  \includegraphics[
-    width=\linewidth,
-    height=2.7cm,
-    keepaspectratio
-  ]{uir-college.png}
+  \includegraphics[width=\linewidth,height=2.7cm,keepaspectratio]{chaintrace-uir-esin.png}
 \end{minipage}
 \hfill
 \begin{minipage}[c]{0.48\textwidth}
   \centering
-  \includegraphics[
-    width=\linewidth,
-    height=2.7cm,
-    keepaspectratio
-  ]{ticlab.png}
+  \includegraphics[width=\linewidth,height=2.7cm,keepaspectratio]{chaintrace-uir-college.png}
 \end{minipage}
 
 \vspace{1.5cm}
 
-{\Large\bfseries
-Université Internationale de Rabat\par}
-
+{\Large\bfseries Universit\'e Internationale de Rabat\par}
 \vspace{0.2cm}
-
-{\normalsize
-College of Engineering \& Architecture\par}
-
-\vspace{0.2cm}
-
-{\normalsize
-Big Data \& Artificial Intelligence\par}
+{\normalsize Big Data \& Artificial Intelligence\par}
+\vspace{0.25cm}
+{\normalsize Project 22 --- Graph Database (Neo4j)\par}
 
 \vspace{1.5cm}
-
 \rule{0.85\textwidth}{0.5pt}
-
 \vspace{0.45cm}
-
 {\Huge\bfseries ChainTrace\par}
-
 \vspace{0.5cm}
-
-{\LARGE
-Bitcoin Transaction Graph:\par}
-
+{\LARGE Bitcoin Transaction Graph:\par}
 \vspace{0.15cm}
-
-{\LARGE
-Tracing Illicit Funds\par}
-
+{\LARGE Tracing Illicit Funds\par}
 \vspace{0.45cm}
-
 \rule{0.85\textwidth}{0.5pt}
 
 \vspace{0.8cm}
-
-{\large\bfseries
-Final Technical Project Report\par}
-
+{\large\bfseries Final Technical Project Report\par}
 \vspace{0.2cm}
-
-{\normalsize
-NoSQL Databases\par}
+{\normalsize NoSQL Databases\par}
 
 \vspace{1.15cm}
-
 \begin{minipage}[t]{0.48\textwidth}
-\raggedright
+  \raggedright
+  \textbf{Prepared by:}
+  \vspace{0.35cm}
 
-\textbf{Prepared by:}
-
-\vspace{0.35cm}
-
-Aymane Khoulali\\
-Ghizlane Chahid\\
-Mohamed Raiss\\
-Aya Cheqri
-
+  Aymane Khoulali\\
+  Ghizlane Chahid\\
+  Mohamed Raiss\\
+  Aya Cheqri
 \end{minipage}
 \hfill
 \begin{minipage}[t]{0.42\textwidth}
-\raggedleft
+  \raggedleft
+  \textbf{Module Instructor:}
+  \vspace{0.35cm}
 
-\textbf{Module Instructor:}
-
-\vspace{0.35cm}
-
-Professor Anas Knari
-
+  Professor Anas Knari
 \end{minipage}
 
 \vfill
-
 \rule{0.65\textwidth}{0.4pt}
-
 \vspace{0.35cm}
-
-{\large
-Academic Year 2026--2027\par}
+{\large Academic Year 2026--2027\par}
 
 \end{center}
 \end{titlepage}
@@ -173,41 +117,31 @@ Academic Year 2026--2027\par}
 % ==================================================
 % FRONT MATTER
 % ==================================================
-
 \pagenumbering{roman}
-
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
 
 This report presents ChainTrace, a graph-based prototype
 for the investigation of directed Bitcoin transaction
 relationships using the Elliptic Bitcoin Transaction Dataset.
-
 The system combines Neo4j graph investigations and
 analytics with PostgreSQL-based relational comparison.
-
 The validated development subset contains 58,097
 transactions and 71,732 directed relationships.
-
 The project evaluates ingestion integrity, bounded
 transaction tracing, structural graph analysis,
 community detection, and SQL/Cypher query equivalence.
-
 Results are interpreted within the limitations of the
 anonymized dataset and the development-subset scope.
 
 \bigskip
-
 \noindent\textbf{Keywords:}
-
 Neo4j, Bitcoin, graph databases, Cypher, PostgreSQL,
 transaction tracing, graph analytics.
 
 \tableofcontents
-
 \clearpage
 \listoffigures
-
 \clearpage
 \listoftables
 \clearpage
@@ -215,9 +149,7 @@ transaction tracing, graph analytics.
 % ==================================================
 % MAIN CONTENT
 % ==================================================
-
 \pagenumbering{arabic}
-
 \include{chapters/01_introduction}
 \include{chapters/02_background}
 \include{chapters/03_architecture}
@@ -232,6 +164,8 @@ transaction tracing, graph analytics.
 % ==================================================
 % REFERENCES
 % ==================================================
+\appendix
+\input{appendices/reproducibility}
 
 \bibliographystyle{plainnat}
 \bibliography{references}

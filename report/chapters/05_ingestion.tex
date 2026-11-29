@@ -1,4 +1,479 @@
 \chapter{Neo4j Graph Modeling and Ingestion}
+\label{chap:ingestion}
 
-% TODO: Integrate reviewed project evidence and
-% the responsible team member's final contribution.
+\section{Introduction}
+
+This chapter describes how the validated
+Elliptic development subset was transformed
+into a Neo4j property graph.
+
+The implementation includes transaction
+record preparation, schema constraints,
+parameterized batch ingestion, post-import
+verification, automated testing, and
+independent validation.
+
+The principal ingestion workstream was
+completed by Ghizlane Chahid and independently
+reviewed by Aymane Khoulali.
+
+\section{Property Graph Representation}
+
+Each Elliptic transaction is represented
+by a node with the label \texttt{Transaction}.
+
+Its principal properties are:
+
+\begin{description}
+\item[\texttt{tx\_id}]
+Original transaction identifier, stored
+as an integer.
+
+\item[\texttt{classification}]
+Normalized \texttt{licit},
+\texttt{illicit}, or \texttt{unknown} label.
+
+\item[\texttt{time\_step}]
+Ordered temporal step from the dataset.
+
+\item[\texttt{features}]
+An ordered numerical array containing
+165 anonymized features.
+\end{description}
+
+Relationships are represented by
+directed \texttt{FLOW\_TO} edges.
+
+\begin{verbatim}
+(:Transaction)-[:FLOW_TO]->(:Transaction)
+\end{verbatim}
+
+The direction follows the original
+source-to-destination ordering in the
+Elliptic edge list.
+
+This supports separate upstream and
+downstream investigations.
+
+The model does not introduce wallet
+identities, transaction amounts, or
+other properties unsupported by
+the anonymized source records.
+
+\section{Uniqueness Constraint}
+
+The ingestion pipeline creates the
+transaction identifier uniqueness
+constraint shown below:
+
+\begin{verbatim}
+CREATE CONSTRAINT transaction_id_unique
+IF NOT EXISTS
+FOR (t:Transaction)
+REQUIRE t.tx_id IS UNIQUE;
+\end{verbatim}
+
+The constraint prevents two
+\texttt{Transaction} nodes from sharing
+the same \texttt{tx\_id} value.
+
+It also provides an index-backed
+transaction lookup mechanism.
+
+The index was verified as available
+in the active Neo4j development database.
+
+As explained in Chapter~3, the uniqueness
+constraint does not replace preprocessing
+checks for missing transaction identifiers.
+
+\section{Ingestion Implementation}
+
+The ingestion pipeline is implemented
+using Python and the Neo4j driver.
+
+The relevant implementation modules are:
+
+\begin{verbatim}
+src/ingestion/preprocess.py
+src/ingestion/validate.py
+src/ingestion/load_neo4j.py
+src/ingestion/run_ingestion.py
+\end{verbatim}
+
+The procedure loads transaction nodes
+before their relationships.
+
+Parameterized Cypher statements and
+a configurable batching mechanism
+are used for graph writes.
+
+\subsection{Transaction Ingestion}
+
+Transaction records are matched or
+created using their unique identifier.
+
+Conceptually, the node-ingestion
+operation uses the following pattern:
+
+\begin{verbatim}
+UNWIND $rows AS row
+MERGE (t:Transaction {tx_id: row.tx_id})
+SET t.classification = row.classification,
+    t.time_step = row.time_step,
+    t.features = row.features;
+\end{verbatim}
+
+The use of \texttt{MERGE} supports
+repeatable operations for matching
+transaction identifiers.
+
+\subsection{Relationship Ingestion}
+
+The relationship loader first matches
+the corresponding source and destination
+transaction nodes.
+
+The directed relationship follows:
+
+\begin{verbatim}
+UNWIND $rows AS row
+MATCH (a:Transaction {tx_id: row.source})
+MATCH (b:Transaction {tx_id: row.target})
+MERGE (a)-[:FLOW_TO]->(b);
+\end{verbatim}
+
+The code above illustrates the
+documented ingestion pattern.
+
+The actual Python implementation
+performs parameter preparation and
+additional integrity checks.
+
+The loader verifies relationship
+endpoints before performing the
+relationship writes.
+
+\subsection{Batching Strategy}
+
+The development ingestion used a
+batch size of 1,000 records.
+
+This limits individual write
+transactions and supports more
+manageable local execution.
+
+However, each batch commits
+independently.
+
+Therefore, an interruption during
+the complete import may leave
+previously committed batches intact.
+
+The full multi-batch ingestion
+is not a single atomic transaction.
+
+\section{Safe Initial Import}
+
+The initial development-subset
+runner is invoked from the repository
+root using:
+
+\begin{verbatim}
+python -m src.ingestion.run_ingestion
+\end{verbatim}
+
+The runner checks whether the target
+database already contains ChainTrace
+transaction nodes or relationships.
+
+If the database is populated, the
+initial-import runner refuses
+to proceed.
+
+This safeguard helps avoid unintended
+mixing of an existing graph with
+a second import operation.
+
+The command should only be used
+for the initial import into an
+appropriately prepared empty graph.
+
+\section{Recorded Ingestion Results}
+
+Ghizlane Chahid performed the initial
+development-subset ingestion.
+
+The documented results are shown
+in Table~\ref{tab:ghizlane-ingestion}.
+
+\begin{table}[htbp]
+\centering
+\caption{Initial Neo4j development ingestion results}
+\label{tab:ghizlane-ingestion}
+\begin{tabular}{lrr}
+\toprule
+Metric & Expected & Observed \\
+\midrule
+Transaction nodes & 58,097 & 58,097 \\
+Directed relationships & 71,732 & 71,732 \\
+Transaction batches & 59 & 59 \\
+Relationship batches & 72 & 72 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The recorded initial ingestion time
+was 18.073 seconds.
+
+All final node, relationship, and
+batch counts matched the expected
+development-subset values.
+
+These figures describe one observed
+local execution and should not be
+interpreted as production-scale
+performance guarantees.
+
+\section{Post-Ingestion Verification}
+
+After ingestion, read-only Cypher
+queries verified the stored graph.
+
+\subsection{Transaction Count}
+
+\begin{verbatim}
+MATCH (t:Transaction)
+RETURN count(t) AS transactions;
+\end{verbatim}
+
+The result was 58,097 nodes.
+
+\subsection{Relationship Count}
+
+\begin{verbatim}
+MATCH (:Transaction)-[r:FLOW_TO]->
+      (:Transaction)
+RETURN count(r) AS relationships;
+\end{verbatim}
+
+The result was 71,732 directed
+relationships.
+
+\subsection{Classification Distribution}
+
+The graph was checked using:
+
+\begin{verbatim}
+MATCH (t:Transaction)
+RETURN t.classification AS label,
+       count(t) AS transactions
+ORDER BY label;
+\end{verbatim}
+
+\begin{table}[htbp]
+\centering
+\caption{Verified classification counts in Neo4j}
+\label{tab:neo4j-classes}
+\begin{tabular}{lr}
+\toprule
+Classification & Transaction count \\
+\midrule
+Illicit & 524 \\
+Licit & 11,944 \\
+Unknown & 45,629 \\
+\midrule
+Total & 58,097 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All classification counts matched
+the preprocessed development subset.
+
+\subsection{Feature and Temporal Integrity}
+
+The stored graph was checked for
+feature-array lengths and temporal
+boundaries.
+
+\begin{verbatim}
+MATCH (t:Transaction)
+RETURN min(size(t.features)) AS min_features,
+       max(size(t.features)) AS max_features,
+       min(t.time_step) AS min_step,
+       max(t.time_step) AS max_step;
+\end{verbatim}
+
+The minimum and maximum feature-array
+lengths were both 165.
+
+The minimum time step was 1,
+and the maximum was 10.
+
+The graph contained 10 distinct
+temporal steps.
+
+\subsection{Duplicate Verification}
+
+The verification confirmed:
+
+\begin{itemize}
+\item Zero duplicate transaction identifiers.
+\item Zero duplicate directed
+\texttt{FLOW\_TO} relationship pairs.
+\end{itemize}
+
+These checks support the integrity
+of the imported graph for the tested
+structural properties.
+
+\section{Automated Testing}
+
+The completed preprocessing and
+ingestion implementation was tested
+using the project's Python test suite.
+
+The independent validation reported
+20 passing automated tests:
+
+\begin{itemize}
+\item 16 preprocessing and validation tests;
+\item 4 Neo4j ingestion tests.
+\end{itemize}
+
+The tests covered classification
+normalization, transaction preparation,
+relationship integrity, temporal
+filtering, feature ordering, and
+batch-ingestion behavior.
+
+The documented integration test
+also checked repeatable synthetic
+\texttt{MERGE} operations and confirmed
+that the test records were rolled
+back successfully.
+
+\section{Independent Validation}
+
+Aymane Khoulali independently
+reviewed and executed the ingestion
+pipeline in a separate initially
+empty Neo4j development environment.
+
+The independent run reproduced:
+
+\begin{itemize}
+\item 58,097 transaction nodes;
+\item 71,732 directed relationships;
+\item 59 node batches;
+\item 72 relationship batches;
+\item the expected classification counts;
+\item feature-array lengths of 165;
+\item temporal steps 1 through 10;
+\item no duplicate directed relationships.
+\end{itemize}
+
+The recorded independent ingestion
+time was 12.933 seconds.
+
+\begin{table}[htbp]
+\centering
+\caption{Two separately recorded ingestion executions}
+\label{tab:ingestion-executions}
+\begin{tabular}{lr}
+\toprule
+Execution & Time (seconds) \\
+\midrule
+Ghizlane's initial ingestion & 18.073 \\
+Independent review ingestion & 12.933 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These timings were obtained in
+different local environments.
+
+They demonstrate reproducible
+execution of the ingestion pipeline,
+not a controlled comparison of
+hardware performance.
+
+Independent verification evidence
+is documented in:
+
+\begin{verbatim}
+docs/evidence/pr12-independent-validation.md
+\end{verbatim}
+
+\section{Limitations and Recovery Considerations}
+
+The validated ingestion covers
+only time steps 1--10 of the
+complete Elliptic dataset.
+
+The source dataset was explored
+and structurally validated in full,
+but complete-dataset Neo4j ingestion
+was outside the independently
+validated development-subset workstream.
+
+Additional limitations include:
+
+\begin{itemize}
+\item High classification imbalance.
+\item Anonymized numerical attributes.
+\item Different local ingestion environments.
+\item Independently committed write batches.
+\item The possibility of partial ingestion
+after an interrupted multi-batch operation.
+\end{itemize}
+
+If ingestion fails, the database
+state must be inspected before
+attempting recovery.
+
+Deleting database records or Docker
+volumes is not an appropriate
+default recovery procedure.
+
+\section{Reproducibility}
+
+The implementation and validation
+are supported by the following
+repository documents:
+
+\begin{verbatim}
+docs/ingestion-guide.md
+docs/ingestion-results.md
+docs/graph-mapping.md
+docs/dataset-exploration.md
+docs/evidence/pr12-independent-validation.md
+\end{verbatim}
+
+The appendix to this report includes
+additional environment setup,
+read-only verification queries,
+and execution guidance.
+
+\section{Chapter Summary}
+
+The preprocessing and Neo4j ingestion
+pipeline successfully transformed the
+validated development subset into a
+directed transaction property graph.
+
+Both the initial import and independent
+review reproduced 58,097 transaction
+nodes and 71,732 directed relationships.
+
+The tests and post-ingestion checks
+provide evidence of schema consistency,
+classification preservation, feature
+integrity, and relationship correctness.
+
+This validated graph forms the basis
+for the Cypher investigations,
+graph analytics, and relational
+comparisons discussed in the
+following chapters.
