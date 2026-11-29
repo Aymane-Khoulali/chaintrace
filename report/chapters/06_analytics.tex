@@ -1,4 +1,476 @@
 \chapter{Graph Investigations and Analytics}
+\label{ch:graph-analytics}
 
-% TODO: Integrate reviewed project evidence and
-% the responsible team member's final contribution.
+This chapter presents the graph-investigation and analytics workstream
+implemented for ChainTrace. It covers local transaction-pattern queries,
+bounded directed path tracing, degree centrality, sampled betweenness
+centrality, and community detection with Leiden and Louvain. The Cypher
+queries are maintained as reusable scripts under
+\texttt{queries/cypher/}; the results reported below are taken from the
+real-data validation record in
+\texttt{docs/evidence/phase4-real-data-analytics.md}.
+
+\section{Scope and analytical setup}
+\label{sec:analytics-scope}
+
+The analyses were executed on the validated Elliptic development subset,
+which contains 58,097 transaction nodes and 71,732 directed
+\texttt{FLOW\_TO} relationships for time steps 1--10. The underlying
+Elliptic source dataset contains 203,769 transactions over 49 time steps,
+but the results in this chapter must not be interpreted as full-dataset
+results \citep{weber2019elliptic}.
+
+The graph follows the transaction-centric property-graph model:
+\begin{center}
+\texttt{(:Transaction)-[:FLOW\_TO]->(:Transaction)}
+\end{center}
+Each transaction has an identifier, a normalized classification
+(\texttt{licit}, \texttt{illicit}, or \texttt{unknown}), a discrete
+\texttt{time\_step}, and an ordered list of anonymized features. The
+relationship direction is preserved from the source edge list: the first
+endpoint is the source and the second endpoint is the destination. The
+analysis uses Neo4j 2026.10.1 and Graph Data Science (GDS) 2026.10.1.
+Cypher's directed patterns are used for transaction tracing and
+neighborhood analysis \citep{neo4jcypher}.
+
+The graph analyses are structural. The available dataset does not provide
+transaction amounts, wallet ownership, or exact transaction timestamps.
+Consequently, a relationship count is not a monetary value, a path is not
+proof that the same funds were forwarded, and a structural score is not a
+fraud probability. The discrete \texttt{time\_step} is returned for
+inspection but is not used by the path queries as a temporal constraint.
+
+\section{Transaction-pattern investigation}
+\label{sec:transaction-patterns}
+
+\subsection{Fan-in and fan-out}
+\label{subsec:fanin-fanout}
+
+Fan-in identifies a transaction with many distinct incoming neighbours;
+fan-out identifies a transaction with many distinct outgoing neighbours.
+For a transaction node $v$, the two measures are
+\[
+ d^{-}(v)=|\{u:(u,v)\in E\}|, \qquad
+ d^{+}(v)=|\{w:(v,w)\in E\}|.
+\]
+The scripts \texttt{fan\_in.cypher} and \texttt{fan\_out.cypher} use
+\texttt{count(DISTINCT ...)} so that each neighbouring transaction is
+counted once. They expose configurable minimum-degree and result-limit
+parameters. In the recorded real-data run, both queries used a minimum
+degree of 3 and returned the ten highest-degree qualifying transactions.
+
+Table~\ref{tab:analytics-fanin} reports the ten largest incoming degrees.
+The highest observed in-degree was 284, for transaction 43388675. An
+independent check confirmed its 284 distinct incoming neighbours.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Top ten transactions by fan-in on Elliptic time steps 1--10}
+\label{tab:analytics-fanin}
+\begin{tabular}{r l r r}
+\toprule
+\textbf{Transaction ID} & \textbf{Classification} & \textbf{Time step} & \textbf{In-degree} \\
+\midrule
+43388675  & licit   & 10 & 284 \\
+68705820  & licit   & 10 & 247 \\
+96576418  & licit   & 7  & 239 \\
+225859042 & unknown & 5  & 212 \\
+279187194 & licit   & 4  & 211 \\
+43397277  & licit   & 10 & 182 \\
+68706499  & licit   & 10 & 178 \\
+225711361 & unknown & 5  & 167 \\
+232438397 & licit   & 1  & 160 \\
+121654821 & unknown & 6  & 154 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:analytics-fanout} gives the corresponding fan-out results.
+The highest observed out-degree was 288, for transaction 89273; an
+independent check confirmed its 288 distinct outgoing neighbours.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Top ten transactions by fan-out on Elliptic time steps 1--10}
+\label{tab:analytics-fanout}
+\begin{tabular}{r l r r}
+\toprule
+\textbf{Transaction ID} & \textbf{Classification} & \textbf{Time step} & \textbf{Out-degree} \\
+\midrule
+89273     & licit   & 1  & 288 \\
+565334    & licit   & 10 & 90 \\
+1913117   & licit   & 1  & 28 \\
+64998688  & unknown & 5  & 26 \\
+101617193 & unknown & 5  & 26 \\
+35275837  & unknown & 10 & 24 \\
+42728266  & unknown & 5  & 24 \\
+1003609   & licit   & 8  & 23 \\
+2512477   & licit   & 4  & 22 \\
+42728263  & unknown & 5  & 22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These results show that the examined graph contains transactions with
+substantially more incoming or outgoing neighbours than the median node.
+They describe convergence and branching patterns, respectively. Neither
+pattern is inherently illicit: legitimate services can also aggregate or
+distribute activity, and the edge list contains no amount with which to
+measure the value of these relationships.
+
+\subsection{Degree summary and distribution}
+\label{subsec:degree-distribution}
+
+The combined degree query calculates incoming and outgoing degrees in
+separate aggregation stages and then reports their sum. The separate
+stages avoid inflating counts through a cross-product between incoming
+and outgoing matches. The distribution query computes the 50th, 90th,
+95th, and 99th percentiles, together with the maximum and mean, for each
+direction. These statistics provide an empirical basis for choosing
+future investigation thresholds rather than treating the initial
+threshold of 3 as a validated suspiciousness threshold.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Incoming and outgoing degree distribution}
+\label{tab:analytics-degree-distribution}
+\begin{tabular}{l r r}
+\toprule
+\textbf{Statistic} & \textbf{In-degree} & \textbf{Out-degree} \\
+\midrule
+P50 (median) & 1 & 1 \\
+P90          & 2.0 & 2.0 \\
+P95          & 3.0 & 2.0 \\
+P99          & 9.0 & 6.0 \\
+Maximum      & 284 & 288 \\
+Average      & 1.2347 & 1.2347 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The median node has one incoming and one outgoing neighbour. The much
+larger maxima and P99 values indicate a right-skewed degree distribution:
+most nodes have few neighbours, while a small upper tail is considerably
+more connected. The average incoming and outgoing degrees agree to
+floating-point precision. This is expected because each directed edge
+contributes one incoming incidence and one outgoing incidence; in this
+subset, $71,732/58,097\approx1.2347$ for each direction.
+
+\subsection{Bounded transaction-chain tracing}
+\label{subsec:bounded-tracing}
+
+Two query variants support targeted downstream investigation. The
+start-to-end query requires both \texttt{startTxId} and
+\texttt{endTxId}; the start-anchored query requires only
+\texttt{startTxId} and returns reachable downstream paths. Both follow
+\texttt{FLOW\_TO} in its stored direction, enforce a caller-selected
+\texttt{maxDepth} within a hard-coded upper bound of six relationships,
+reject paths that repeat a node, and limit the number of returned paths.
+The returned records include the ordered transaction identifiers,
+classifications, time steps, and hop count.
+
+A real-data investigation used transaction 34507328 as the source and
+43478842 as the destination, with a maximum depth of two and a result
+limit of ten. It returned the following two-hop path:
+\[
+34507328\;\rightarrow\;16134\;\rightarrow\;43478842.
+\]
+All three transactions belong to time step 10. Their classifications
+along the path are \texttt{unknown}, \texttt{unknown}, and
+\texttt{licit}, respectively. Both directed relationships were checked
+independently, and exactly one matching path was recorded.
+
+The start-anchored query, using the same source and a depth of two,
+returned three paths: the one-hop prefix
+\texttt{34507328 -> 16134}, the two-hop path ending at 43478842, and an
+additional two-hop branch ending at 43982996. The latter endpoint is
+classified as \texttt{unknown}. These observations demonstrate that the
+query can return both intermediate downstream paths and alternative
+branches without requiring a destination identifier.
+
+The paths are graph-connectivity evidence only. They do not reveal
+amounts, wallet ownership, or whether a monetary value was transferred
+unchanged between the listed transactions. The queries also display
+time-step values without imposing a temporal-order predicate.
+
+\section{GDS degree centrality}
+\label{sec:gds-degree}
+
+For graph-algorithm execution, the project creates an in-memory directed
+projection named \texttt{chaintrace-directed}. The projection preserves
+the natural orientation of \texttt{FLOW\_TO}. On the development subset,
+it contained 58,097 nodes and 71,732 projected relationships; the
+recorded projection time was 712~ms, and container memory after
+projection was 836.5~MiB out of 3~GiB.
+
+The degree-centrality scripts use three orientations of the same
+projection:
+\begin{itemize}
+  \item \texttt{NATURAL} computes outgoing degree;
+  \item \texttt{REVERSE} computes incoming degree;
+  \item \texttt{UNDIRECTED} computes degree after disregarding edge
+        direction for this measure.
+\end{itemize}
+The highest incoming and outgoing degree results matched the top-ten
+results from the corresponding regular Cypher fan-in and fan-out
+queries. The leading incoming-degree transaction was 43388675
+(\texttt{licit}, 284.0), and the leading outgoing-degree transaction
+was 89273 (\texttt{licit}, 288.0).
+
+Table~\ref{tab:analytics-total-degree} lists the ten highest total-degree
+scores returned by GDS.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Top ten transactions by GDS total degree}
+\label{tab:analytics-total-degree}
+\begin{tabular}{r l r}
+\toprule
+\textbf{Transaction ID} & \textbf{Classification} & \textbf{Total degree} \\
+\midrule
+89273     & licit   & 289.0 \\
+43388675  & licit   & 284.0 \\
+68705820  & licit   & 247.0 \\
+96576418  & licit   & 239.0 \\
+225859042 & unknown & 212.0 \\
+279187194 & licit   & 211.0 \\
+43397277  & licit   & 182.0 \\
+68706499  & licit   & 178.0 \\
+225711361 & unknown & 167.0 \\
+232438397 & licit   & 161.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The largest total-degree score was 289.0. The GDS degree outputs provide
+a second implementation of the local degree calculations and were used
+to cross-check their top-ranked results. Degree centrality identifies
+connectivity, not transaction value or illicitness.
+
+\section{Sampled betweenness centrality}
+\label{sec:sampled-betweenness}
+
+Betweenness centrality measures how frequently a node lies on shortest
+paths between other node pairs. In its standard form, the contribution
+for a node $v$ is based on the fraction of shortest paths between $s$ and
+$t$ that pass through $v$ \citep{brandes2001betweenness}. ChainTrace
+computes betweenness on the directed projection using the GDS
+\texttt{gds.betweenness.stream} procedure.
+
+The real-data run used \texttt{samplingSize = 100},
+\texttt{samplingSeed = 42}, and \texttt{concurrency = 1}. It is therefore
+a sampled approximation, not an exact all-source calculation. The
+highest-scoring ten transactions are shown in
+Table~\ref{tab:analytics-betweenness}; all ten have the
+\texttt{unknown} classification in the dataset.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Top ten sampled betweenness scores on the directed projection}
+\label{tab:analytics-betweenness}
+\begin{tabular}{r r l r}
+\toprule
+\textbf{Rank} & \textbf{Transaction ID} & \textbf{Classification} & \textbf{Score} \\
+\midrule
+1  & 121502656 & unknown & 1434.0 \\
+2  & 8962265   & unknown & 1425.0 \\
+3  & 118269940 & unknown & 1419.0 \\
+4  & 73543982  & unknown & 1416.0 \\
+5  & 121502919 & unknown & 1413.0 \\
+6  & 121502929 & unknown & 1404.0 \\
+7  & 121502932 & unknown & 1401.0 \\
+8  & 88214724  & unknown & 1397.0 \\
+9  & 121502997 & unknown & 1394.0 \\
+10 & 121503064 & unknown & 1388.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All 58,097 transactions received a score, with no duplicate transaction
+identifiers. The maximum score was 1,434.0 and the minimum was 0.0;
+4,196 transactions had a positive sampled score and 53,901 had a zero
+score. The export validator checked that all scores were finite and
+nonnegative and that the rows were sorted in descending score order.
+The GDS memory estimate for the algorithm was 4,312~KiB. The recorded
+container memory was 1.144~GiB before execution and 1.136~GiB after
+execution.
+
+A zero score in this sampled run does not prove that a transaction has
+zero exact betweenness: shortest paths not represented by the sampled
+sources may still pass through that node. Likewise, a high score means
+that a node appears frequently on the sampled shortest paths; it is not
+a risk score and does not establish illicit activity.
+
+\section{Community detection}
+\label{sec:community-detection}
+
+Community detection used the in-memory projection
+\texttt{chaintrace-undirected}. The stored
+\texttt{FLOW\_TO} relationships remain directed; only this analytical
+projection disregards direction. It groups nodes by connectivity
+without imposing a source-to-destination orientation.
+The projection contained 58,097 nodes and 143,464 projected
+relationships. Its recorded projection time was 140~ms, and container
+memory after projection was 1,005~MiB out of 3~GiB.
+
+\subsection{Leiden and Louvain configuration}
+
+Leiden was executed with $\gamma=1.0$, a maximum of 10 levels,
+one worker, and random seed 42 \citep{traag2019leiden}. Louvain was
+executed with a maximum of 10 levels, 10 iterations, and one worker
+\citep{blondel2008louvain}. Both procedures returned one community
+assignment per transaction in the development subset.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Real-data community-detection summary}
+\label{tab:analytics-community-summary}
+\begin{tabular}{l r r r r r}
+\toprule
+\textbf{Algorithm} & \textbf{Assigned nodes} & \textbf{Communities} &
+\textbf{Largest} & \textbf{Smallest} & \textbf{Singletons} \\
+\midrule
+Leiden  & 58,097 & 198 & 3,294 & 9 & 0 \\
+Louvain & 58,097 & 163 & 3,203 & 9 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For Leiden, the five largest communities contained 3,294, 3,000,
+2,949, 2,537, and 2,339 transactions (community IDs 149, 4, 60, 98,
+and 47, respectively). For Louvain, the five largest contained 3,203,
+3,006, 2,586, 2,229, and 2,144 transactions (community IDs 29133,
+31690, 21146, 9, and 37765, respectively). The algorithms therefore
+produced different numbers of communities in this execution, although
+both assigned all 58,097 transaction identifiers exactly once.
+
+Community identifiers are arbitrary labels generated by each algorithm;
+community ID 149 from Leiden has no direct identity relationship with
+community ID 149 from Louvain. The number and size of communities are
+therefore more appropriate summary measures than a direct comparison
+of their numeric identifiers.
+
+\subsection{Comparison of the two partitions}
+\label{subsec:community-ari}
+
+To compare the two assignment sets independently of their numeric
+community labels, the team computed the Adjusted Rand Index (ARI) from
+the contingency table of Leiden and Louvain memberships. The calculation
+uses the same 58,097 transaction IDs in both exports and is invariant
+to relabeling of community IDs. The measured ARI was 0.686216.
+
+The largest Leiden community (ID 149, with 3,294 transactions) shared
+2,831 transactions with Louvain community 29133. This is 85.94\% of
+the Leiden community; the remaining 463 transactions were distributed
+among other Louvain communities. The ARI indicates substantial
+partition-level agreement while confirming that the partitions are not
+identical. It must not be read as the percentage of transactions that
+received the same community assignment.
+
+\subsection{Classification handling}
+
+The community queries return the normalized classification alongside
+each transaction assignment. The separate
+\texttt{classification\_distribution.cypher} query aggregates the
+\texttt{licit}, \texttt{illicit}, and \texttt{unknown} labels for each
+Leiden community. Classification is not passed as an input to either
+community-detection algorithm; it is used only after assignments have
+been produced, for interpretation. The validated exports retained the
+full dataset-subset totals: 11,944 licit, 524 illicit, and 45,629 unknown
+transactions. The evidence record does not include a complete
+per-community class-composition table, so this chapter does not infer
+or report community-specific illicit proportions.
+
+\section{Validation and reproducibility}
+\label{sec:analytics-validation}
+
+The analytics evidence distinguishes two validation contexts. First,
+the query library was independently exercised on a separate synthetic
+Neo4j database containing 16 transactions and 15 directed relationships.
+All 15 Cypher scripts executed successfully after a UTF-8 byte-order
+mark was removed from the files, and 16 encoding regression tests
+passed. This small fixture validated query mechanics; its scores and
+community assignments are not used as real-data findings in this
+chapter.
+
+Second, the real-data validation on time steps 1--10 recorded the
+following checks:
+\begin{itemize}
+  \item the fan-in and fan-out maxima were independently verified
+        against their distinct neighbouring transactions;
+  \item the degree-distribution maxima matched the fan-in and fan-out
+        results, and the mean incoming and outgoing degrees were
+        consistent;
+  \item the two-hop path was independently confirmed by checking both
+        directed relationships, and the start-anchored query returned
+        the expected downstream branch;
+  \item the top-ten GDS incoming- and outgoing-degree results matched
+        the corresponding regular Cypher results;
+  \item Leiden and Louvain exports each contained 58,097 unique
+        transaction IDs with no duplicates, and their classification
+        totals matched the ingested subset;
+  \item the betweenness export covered all 58,097 transactions, had no
+        duplicate IDs, contained finite nonnegative scores, and was
+        sorted in descending order.
+\end{itemize}
+
+The GDS projections are in-memory objects and must be recreated after a
+Neo4j restart. Their names, algorithm parameters, graph orientation,
+Neo4j/GDS versions, and sampling configuration should therefore be
+recorded with each rerun. The results in this chapter describe the
+single documented execution on the development subset.
+
+\section{Interpretation and limitations}
+\label{sec:analytics-limitations}
+
+The analyses demonstrate that ChainTrace can identify highly connected
+transactions, inspect bounded directed paths, rank nodes by structural
+centrality, and group transactions using two community-detection
+algorithms. They do not establish that a transaction is illicit. In
+particular, fan-in and fan-out thresholds are exploratory parameters;
+they were not trained or calibrated as a fraud classifier. The presence
+of the \texttt{unknown} label among high-centrality nodes is not evidence
+of wrongdoing.
+
+The reported results have the following limitations:
+\begin{itemize}
+  \item \textbf{Subset coverage.} All real-data analytics in this chapter
+        use time steps 1--10 only. They do not describe the full
+        49-time-step Elliptic dataset.
+  \item \textbf{Missing economic and identity attributes.} The graph
+        evidence contains no transaction amounts, wallet ownership, or
+        exact timestamps. It cannot support claims about the value or
+        ownership of flows.
+  \item \textbf{Approximate betweenness.} The betweenness results use
+        100 sampled source nodes with seed 42. Scores may change with a
+        different sample or seed, and a zero sampled score is not proof
+        of zero exact betweenness.
+  \item \textbf{Community stability.} Leiden and Louvain were compared
+        in one recorded execution. Repeated-run stability and additional
+        community-quality measures, such as modularity, were not
+        evaluated in the evidence used here.
+  \item \textbf{Undirected community view.} Community detection uses an
+        undirected analytical projection. It does not preserve the
+        source-to-destination meaning during clustering, even though the
+        stored graph remains directed.
+  \item \textbf{No temporal path filter.} Path queries return
+        \texttt{time\_step} values but do not enforce chronological
+        progression along a path.
+  \item \textbf{No risk inference.} Graph structure, centrality,
+        community membership, and the \texttt{unknown} classification
+        must not be interpreted as proof of criminal activity or
+        coordination.
+\end{itemize}
+
+In summary, the implemented Cypher and GDS workstream provides a
+reproducible set of structural investigation tools for the Elliptic
+development subset. The results are useful for exploring connectivity
+and community organization, while their interpretation remains bounded
+by the subset, the anonymized transaction representation, and the
+approximate nature of sampled betweenness.
